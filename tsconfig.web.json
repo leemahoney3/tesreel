@@ -1,0 +1,20 @@
+// React renderer → type-checked only; Vite does the bundling
+{
+    "compilerOptions": {
+        "target": "ES2023",
+        "lib": ["ES2023", "DOM", "DOM.Iterable"],
+        "module": "ESNext",
+        "moduleResolution": "Bundler",
+        "jsx": "react-jsx",
+        "types": ["vite/client"],
+        "noEmit": true,
+        "tsBuildInfoFile": "node_modules/.cache/tsconfig.web.tsbuildinfo",
+        "strict": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "noFallthroughCasesInSwitch": true,
+        "skipLibCheck": true,
+        "isolatedModules": true
+    },
+    "include": ["src/renderer", "src/shared"]
+}

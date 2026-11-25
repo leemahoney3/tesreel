@@ -1,0 +1,6 @@
+// Two separate programs: the Electron main process (Node) and the React renderer (browser).
+// Code in src/shared is compiled into both.
+{
+    "files": [],
+    "references": [{ "path": "./tsconfig.node.json" }, { "path": "./tsconfig.web.json" }]
+}

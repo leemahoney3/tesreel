@@ -1,0 +1,20 @@
+// Electron main process, preload script and telemetry worker → compiled by tsc into dist-electron/
+{
+    "compilerOptions": {
+        "target": "ES2023",
+        "lib": ["ES2023"],
+        "module": "NodeNext",
+        "moduleResolution": "NodeNext",
+        "types": ["node"],
+        "rootDir": "src",
+        "outDir": "dist-electron",
+        "tsBuildInfoFile": "node_modules/.cache/tsconfig.node.tsbuildinfo",
+        "strict": true,
+        "noUnusedLocals": true,
+        "noUnusedParameters": true,
+        "noFallthroughCasesInSwitch": true,
+        "skipLibCheck": true,
+        "sourceMap": true
+    },
+    "include": ["src/main", "src/preload", "src/shared"]
+}
