@@ -1,0 +1,141 @@
+// Data shared between the main process and the renderer (everything that crosses IPC).
+
+/** Tesla camera names, as they appear in clip file names */
+export type Camera = 'front' | 'back' | 'left_repeater' | 'right_repeater' | 'left_pillar' | 'right_pillar';
+
+/** Which TeslaCam folder an event came from */
+export type EventKind = 'sentry' | 'saved' | 'recent' | 'track' | 'other';
+
+/**
+ * Times in this app are Tesla's local wall-clock times (they carry no time zone), stored as
+ * milliseconds as if they were UTC. Always format them with the UTC getters; see shared/format.ts.
+ */
+export type NaiveMs = number;
+
+/** One minute of footage: up to six camera files that start at the same moment */
+export interface Segment {
+    start: NaiveMs;
+    files: Partial<Record<Camera, string>>;
+}
+
+/** What Tesla wrote in an event folder's event.json */
+export interface EventMeta {
+    timestamp: NaiveMs | null; // the moment that triggered the event
+    reason: string | null;     // e.g. "sentry_aware_object_detection"
+    city: string | null;
+    street: string | null;
+    lat: number | null;
+    lon: number | null;
+    camera: string | null;     // Tesla's camera number for the trigger (see EVENT_CAMERA_INDEX)
+}
+
+/** A Sentry/Saved event folder, or a continuous drive from RecentClips */
+export interface TeslaEvent {
+    id: string;   // unique within one scan (folder + index)
+    key: string;  // stable across drives and the library, e.g. "saved:2026-12-01_19-08-44"
+    dir: string;
+    kind: EventKind;
+    name: string; // folder name
+    start: NaiveMs;
+    segments: Segment[];
+    cameras: Camera[];
+    thumb: string | null;
+    meta: EventMeta | null;
+}
+
+export interface ScanResult {
+    root: string;
+    events: TeslaEvent[];
+}
+
+/** Just what the main process needs to analyse an event (keeps IPC messages small) */
+export type EventRef = Pick<TeslaEvent, 'key' | 'segments'>;
+
+/**
+ * Telemetry for one clip, stored by column: index k is one video frame that carried SEI data.
+ * Columns, rather than an array of objects, keep the JSON cache small and analysis fast.
+ */
+export interface Telemetry {
+    frames: number;    // video frames in the clip
+    duration: number;  // seconds
+    count: number;     // frames with telemetry (length of every column)
+    t: number[];       // seconds from the start of the clip
+    speed: number[];   // m/s (negative while reversing)
+    accel: number[];   // accelerator pedal, percent 0–100
+    steer: number[];   // steering wheel angle, degrees (positive = left)
+    brake: number[];   // 1 = brake pedal pressed
+    left: number[];    // 1 = left blinker on
+    right: number[];   // 1 = right blinker on
+    gear: number[];    // 0 P, 1 D, 2 R, 3 N
+    ap: number[];      // 0 manual, 1 FSD, 2 Autosteer, 3 TACC
+    lat: number[];     // degrees (0 = no GPS fix)
+    lon: number[];
+    heading: number[]; // degrees from north
+    ax: number[];      // accelerometer, m/s² (zero on many firmwares)
+    ay: number[];
+    az: number[];
+}
+
+/** Names, notes, tags and favourites the user adds to an event */
+export interface Annotation {
+    name?: string;
+    notes?: string;
+    tags?: string[];
+    favorite?: boolean;
+    updatedAt?: string; // ISO time of the last edit (the newest edit wins when merging)
+}
+
+export type Annotations = Record<string, Annotation>;
+
+export interface Drive {
+    volume: string;   // mount point, e.g. /Volumes/TESLA
+    name: string;
+    teslacam: string; // the TeslaCam folder on it
+}
+
+export interface LibraryInfo {
+    path: string;
+    autoImport: boolean;
+}
+
+export interface ImportProgress {
+    eventsTotal: number;
+    eventsDone: number;
+    bytesTotal: number;
+    bytesDone: number;
+    current: string; // name of the event being copied
+}
+
+export type ImportResult =
+    | { error: string }
+    | {
+        imported: string[];
+        skipped: string[];
+        failed: { key: string; name: string; error: string }[];
+        cancelled: boolean;
+    };
+
+export type Units = 'kmh' | 'mph';
+
+export interface ExportOptions {
+    event: TeslaEvent;
+    start: number;          // seconds on the event timeline
+    end: number;
+    layout: 'grid' | Camera;
+    overlay: boolean;       // burn in the info bar and camera labels
+    units: Units;
+    title: string;
+    suggestedName: string;  // default file name in the save dialog
+}
+
+export type ExportResult =
+    | { ok: true; path: string; overlay: boolean }
+    | { cancelled: true }
+    | { error: string };
+
+/** What the bundled ffmpeg can do */
+export type ExportCapabilities =
+    | { available: true; overlay: boolean; encoder: 'h264_videotoolbox' | 'libx264' | 'mpeg4' }
+    | { available: false; error: string };
+
+export type EjectResult = { ok: true } | { ok: false; error: string };
