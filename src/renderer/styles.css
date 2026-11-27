@@ -1,0 +1,87 @@
+@import "tailwindcss";
+
+/* Theme tokens → usable as classes like bg-ink-900, text-accent, animate-blink */
+@theme {
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+    --font-mono: "SF Mono", ui-monospace, Menlo, monospace;
+
+    --color-ink-950: #0b0d10;   /* app background */
+    --color-ink-900: #111418;   /* panels */
+    --color-ink-800: #181c22;   /* raised surfaces */
+    --color-ink-700: #242a33;   /* borders */
+    --color-ink-500: #5b6573;   /* muted text */
+    --color-ink-300: #a3adbb;   /* secondary text */
+    --color-accent: #3e8bff;    /* playhead, selection */
+    --color-sentry: #ff4d4f;    /* sentry/event marker, brake */
+    --color-go: #34d399;        /* accelerator */
+    --color-blink: #f5b301;     /* turn signals */
+
+    --animate-blink: blink 0.8s steps(2, start) infinite;
+    @keyframes blink {
+        to { visibility: hidden; }
+    }
+}
+
+/* macOS: let the custom title bar drag the window */
+@utility drag { -webkit-app-region: drag; }
+@utility no-drag { -webkit-app-region: no-drag; }
+
+@layer base {
+    html, body, #root { height: 100%; }
+    body {
+        @apply bg-ink-950 text-ink-300 font-sans antialiased select-none overflow-hidden;
+    }
+    /* Slim dark scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-thumb { background: var(--color-ink-700); border-radius: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+}
+
+@layer components {
+    .btn {
+        @apply rounded-md border border-ink-700 bg-ink-800 px-3 py-1.5 text-xs font-medium text-ink-300 transition hover:bg-ink-700 hover:text-white;
+    }
+}
+
+/* Dropdowns: custom chevron with breathing room (replaces the native arrow).
+   Kept outside @layer on purpose, so it wins over padding utilities like px-2. */
+select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a3adbb' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.6rem center;
+    background-size: 10px 7px;
+    padding-right: 1.9rem;
+    cursor: pointer;
+}
+
+select:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+/* Leaflet map: undo Tailwind's image sizing (it breaks tiles) and match the dark theme */
+.leaflet-container {
+    background: var(--color-ink-950);
+    font: inherit;
+}
+.leaflet-container img {
+    max-width: none !important;
+    max-height: none !important;
+}
+.leaflet-control-attribution {
+    background: rgba(0, 0, 0, 0.6) !important;
+    color: var(--color-ink-500) !important;
+    font-size: 9px !important;
+}
+.leaflet-control-attribution a {
+    color: var(--color-ink-300) !important;
+}
+.tesreel-car {
+    background: none;
+    border: none;
+}
+.tesreel-car-arrow {
+    transition: transform 0.15s linear;
+}
