@@ -1,4 +1,5 @@
 // Sidebar pieces for the library: source tabs, import progress, and the settings dialog.
+import { useEffect, useState } from 'react';
 import { fmtGB } from '../../shared/format';
 import type { Drive, ImportProgress as Progress, LibraryInfo } from '../../shared/types';
 import { basename, revealLabel } from '../lib/platform';
@@ -63,7 +64,7 @@ export function ImportProgress({ progress, onCancel }: { progress: Progress; onC
     );
 }
 
-/** Library location and auto-import */
+/** Settings: library location, auto-import, and update checks */
 export function LibrarySettings({ library, onChangeLocation, onToggleAutoImport, onClose }: {
     library: LibraryInfo;
     onChangeLocation: () => void;
@@ -71,8 +72,8 @@ export function LibrarySettings({ library, onChangeLocation, onToggleAutoImport,
     onClose: () => void;
 }) {
     return (
-        <Modal title="Library settings" width={460} onClose={onClose}>
-            <label className="mb-1 block text-xs font-medium uppercase tracking-wider text-ink-500">Location</label>
+        <Modal title="Settings" width={460} onClose={onClose}>
+            <label className="mb-1 block text-xs font-medium uppercase tracking-wider text-ink-500">Library location</label>
             <div className="mb-5 flex items-center gap-2">
                 <div className="min-w-0 flex-1 truncate rounded-md bg-ink-950 px-3 py-2 font-mono text-xs text-ink-300" title={library.path}>
                     {library.path}
@@ -97,8 +98,10 @@ export function LibrarySettings({ library, onChangeLocation, onToggleAutoImport,
             </label>
 
             <p className="mt-4 text-xs text-ink-500">
-                Changing the location doesn't move existing footage; move the folder in Finder first if you want to keep it.
+                Changing the location doesn't move existing footage; move the folder first if you want to keep it.
             </p>
+
+            <UpdateSetting />
 
             <div className="mt-5 flex justify-end">
                 <button onClick={onClose} className="rounded-md bg-accent px-4 py-1.5 text-sm font-medium text-white hover:brightness-110">
@@ -106,5 +109,29 @@ export function LibrarySettings({ library, onChangeLocation, onToggleAutoImport,
                 </button>
             </div>
         </Modal>
+    );
+}
+
+/** Turn checking for new versions on or off (src/main/updates.ts) */
+function UpdateSetting() {
+    const [enabled, setEnabled] = useState<boolean | null>(null);
+    useEffect(() => { window.tcam.updateChecksEnabled().then(setEnabled); }, []);
+    if (enabled === null) return null;
+
+    const toggle = (on: boolean) => {
+        setEnabled(on);
+        window.tcam.setUpdateChecks(on);
+    };
+    return (
+        <label className="mt-5 flex cursor-pointer items-start gap-3 border-t border-ink-700 pt-5">
+            <input type="checkbox" checked={enabled} onChange={(e) => toggle(e.target.checked)} className="mt-0.5 h-4 w-4 accent-accent" />
+            <span>
+                <span className="block text-sm text-white">Check for updates</span>
+                <span className="block text-xs text-ink-500">
+                    Looks for new versions on GitHub when TesReel starts.
+                    {window.tcam.platform === 'darwin' ? ' You\'ll be told when one is available.' : ' They download in the background and install when you restart.'}
+                </span>
+            </span>
+        </label>
     );
 }

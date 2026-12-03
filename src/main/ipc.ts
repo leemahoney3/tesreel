@@ -16,6 +16,7 @@ import { libraryPath, markViewed, readSettings, writeSettings } from './settings
 import { cachedSummary, getSummary, pauseSummaries } from './summaries.js';
 import { getTelemetry, telemetryForSegment } from './telemetry/index.js';
 import { thumbnails } from './thumbnails.js';
+import { installUpdate, setUpdateChecks, updateChecksEnabled, updateStatus } from './updates.js';
 import { send } from './window.js';
 
 type Method<K extends InvokeChannel> = TcamApi[K];
@@ -142,6 +143,12 @@ export function registerIpc(drives: DriveWatcher): void {
         });
     });
     handle('cancelExport', () => exporter.cancel());
+
+    // ---- App updates ----
+    handle('updateStatus', updateStatus);
+    handle('installUpdate', installUpdate);
+    handle('updateChecksEnabled', updateChecksEnabled);
+    handle('setUpdateChecks', setUpdateChecks);
 
     // ---- Timeline thumbnails ----
     handle('thumbnails', (file) => thumbnails.get(file));

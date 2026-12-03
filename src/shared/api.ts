@@ -3,7 +3,7 @@
 import type { EventSummary } from './analysis.js';
 import type {
     Annotation, Annotations, Drive, EjectResult, EventRef, ExportCapabilities, ExportOptions, ExportResult,
-    ImportProgress, ImportResult, LibraryInfo, ScanResult, Telemetry, TeslaEvent,
+    ImportProgress, ImportResult, LibraryInfo, ScanResult, Telemetry, TeslaEvent, UpdateStatus,
 } from './types.js';
 
 /** Unsubscribes an event listener */
@@ -61,6 +61,14 @@ export interface TcamApi {
     cancelExport(): Promise<void>;
     onExportProgress(cb: (fraction: number) => void): Unsubscribe;
 
+    // App updates
+    updateStatus(): Promise<UpdateStatus | null>;
+    onUpdateStatus(cb: (status: UpdateStatus) => void): Unsubscribe;
+    /** Restart into a downloaded update */
+    installUpdate(): Promise<void>;
+    updateChecksEnabled(): Promise<boolean>;
+    setUpdateChecks(on: boolean): Promise<void>;
+
     // Timeline hover thumbnails: path of a strip image for the clip, or null
     thumbnails(filePath: string): Promise<string | null>;
 
@@ -86,4 +94,5 @@ export interface RendererEvents {
     'import-progress': ImportProgress | null;
     'import-done': ImportResult;
     'export-progress': number;
+    'update-status': UpdateStatus;
 }

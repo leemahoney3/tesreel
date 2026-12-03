@@ -58,6 +58,12 @@ const api: TcamApi = {
     cancelExport: invoke('cancelExport'),
     onExportProgress: listen('export-progress'),
 
+    updateStatus: invoke('updateStatus'),
+    onUpdateStatus: listen('update-status'),
+    installUpdate: invoke('installUpdate'),
+    updateChecksEnabled: invoke('updateChecksEnabled'),
+    setUpdateChecks: invoke('setUpdateChecks'),
+
     thumbnails: invoke('thumbnails'),
 
     platform: process.platform,

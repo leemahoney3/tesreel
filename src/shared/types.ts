@@ -139,3 +139,8 @@ export type ExportCapabilities =
     | { available: false; error: string };
 
 export type EjectResult = { ok: true } | { ok: false; error: string };
+
+/** A newer version of TesReel (see src/main/updates.ts) */
+export type UpdateStatus =
+    | { state: 'available'; version: string; url: string } // released: download it from url (macOS)
+    | { state: 'ready'; version: string };                 // downloaded: restart to install (Windows, Linux)

@@ -6,6 +6,7 @@ import DetailsPanel from './components/DetailsPanel';
 import EventRow from './components/EventRow';
 import { ImportProgress, LibrarySettings, SourceTabs, type Source } from './components/Library';
 import Player from './components/Player';
+import UpdateBanner from './components/UpdateBanner';
 import { countByFilter, FILTERS, groupByDay, SORTS, tagCounts, visibleEvents, type Filter, type Sort } from './lib/event-list';
 import { isImportable } from './lib/kinds';
 import { commandKey, isInside, isMac, shortcut } from './lib/platform';
@@ -308,7 +309,7 @@ export default function App() {
             <aside className="flex w-80 shrink-0 flex-col border-r border-ink-700 bg-ink-900">
                 {/* Title bar (on macOS, leaves room for the window buttons at the top left) */}
                 <div className={`drag flex h-12 items-center justify-end gap-1 pr-3 ${isMac ? 'pl-20' : 'pl-3'}`}>
-                    <button onClick={() => setSettingsOpen(true)} title="Library settings" className="no-drag rounded-md px-2 py-1 text-sm text-ink-300 hover:bg-ink-800">⚙</button>
+                    <button onClick={() => setSettingsOpen(true)} title="Settings" className="no-drag rounded-md px-2 py-1 text-sm text-ink-300 hover:bg-ink-800">⚙</button>
                     <button onClick={() => load(root)} disabled={!root || loading} title="Rescan" className="no-drag rounded-md px-2 py-1 text-sm text-ink-300 hover:bg-ink-800 disabled:opacity-40">↻</button>
                     <button onClick={openFolder} className="no-drag ml-1 rounded-md bg-ink-800 px-3 py-1 text-xs font-medium text-white hover:bg-ink-700">Open Folder…</button>
                 </div>
@@ -410,6 +411,7 @@ export default function App() {
                 </div>
 
                 {/* Footer */}
+                <UpdateBanner />
                 {importProgress && <ImportProgress progress={importProgress} onCancel={() => window.tcam.cancelImport()} />}
                 {!importProgress && newToImport.length > 0 && (
                     <button

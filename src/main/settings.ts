@@ -7,6 +7,7 @@ interface Settings {
     libraryPath?: string;  // custom library location
     autoImport?: boolean;  // import new events when the USB drive is plugged in
     viewed?: string[];     // event keys already opened (for the "new" dots)
+    checkForUpdates?: boolean; // look for new versions (on unless turned off)
 }
 
 const MAX_VIEWED = 5000;

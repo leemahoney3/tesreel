@@ -5,6 +5,7 @@
 //   telemetry/        Tesla SEI telemetry      summaries.ts    highlights + trip stats per event
 //   drives.ts         USB drive detection      eject.ts        safely ejecting a drive
 //   export/           clip export (ffmpeg)     thumbnails.ts   timeline hover previews
+//   updates.ts        new version checks
 import { app } from 'electron';
 import { plural } from '../shared/format.js';
 import type { Drive, ScanResult } from '../shared/types.js';
@@ -14,6 +15,7 @@ import { importEvents, registerIpc } from './ipc.js';
 import { libraryKeys } from './library.js';
 import { scanFolder } from './scanner.js';
 import { libraryPath, readSettings } from './settings.js';
+import { startUpdateChecks } from './updates.js';
 import { createWindow, hasWindow, notify, send } from './window.js';
 
 registerScheme(); // must happen before the app is ready
@@ -28,6 +30,7 @@ app.whenReady().then(() => {
     drives.on('added', onDriveAdded);
     drives.on('removed', (drive) => send('drive-removed', drive));
     drives.start();
+    startUpdateChecks();
     app.on('activate', () => { if (!hasWindow()) createWindow(); });
 });
 
