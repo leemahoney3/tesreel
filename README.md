@@ -1,10 +1,10 @@
 # TesReel
 
-A Mac app for watching Tesla dashcam and Sentry Mode footage: all six cameras in sync, with the car's
+A desktop app for macOS, Windows and Linux for watching Tesla dashcam and Sentry Mode footage: all six cameras in sync, with the car's
 telemetry (speed, steering, pedals, Autopilot, GPS) alongside the video.
 
 Plug in your TeslaCam USB drive and TesReel opens it, shows what's new, and can copy your Sentry and
-Saved events into a library on your Mac.
+Saved events into a library on your computer.
 
 > TesReel is an independent project. It isn't affiliated with or endorsed by Tesla.
 
@@ -22,9 +22,9 @@ Saved events into a library on your Mac.
   and flagged in the event list.
 - **Trip stats**: distance, top and average speed, and time on Autopilot / FSD for each event.
 - **USB drive support**: detects a TeslaCam drive when it's plugged in, notifies you about new events,
-  and ejects it safely.
-- **Library**: copies events to `~/Movies/TesReel Library` (or a folder you choose), laid out like a
-  TeslaCam drive, with optional auto-import whenever the drive is plugged in.
+  and (on macOS) ejects it safely.
+- **Library**: copies events to a `TesReel Library` folder in your Movies / Videos folder (or one you
+  choose), laid out like a TeslaCam drive, with optional auto-import whenever the drive is plugged in.
 - **Notes**: name, tag, favourite and add notes to events, then search them. Notes are saved inside the
   library too, so they travel with the footage.
 - **Clip export**: save any range as an MP4, as the six-camera grid or a single camera, with an
@@ -32,8 +32,10 @@ Saved events into a library on your Mac.
 
 ## Requirements
 
-- macOS. TesReel is built and tested on macOS only. Some parts may work on Windows and Linux, but
-  drive ejecting is macOS-only.
+- macOS (Apple Silicon or Intel), Windows 10/11 (x64), or Linux (x64 or arm64).
+- macOS is the main development platform. Windows and Linux builds are new: please report anything that
+  doesn't work. Ejecting the drive from inside the app is macOS-only; elsewhere, use your system's
+  "safely remove" option.
 - Telemetry needs footage from Tesla firmware 2025.44.25 or later on HW3 or newer. Clips recorded
   while parked (most Sentry events) usually don't include it. Older footage still plays, just without
   the telemetry panel, map route, highlights or trip stats.
@@ -56,7 +58,14 @@ UI reload instantly; changes to the main process (`src/main`) need the app resta
 | `npm start` | Build everything, then run the built app |
 | `npm run build` | Type-check and build into `dist/` (renderer) and `dist-electron/` (main process) |
 | `npm run typecheck` | Type-check both programs |
-| `npm run dist` | Build a macOS DMG into `release/` with electron-builder |
+| `npm run dist` | Package the app for the platform you're on, into `release/` |
+| `npm run dist:mac` / `dist:win` / `dist:linux` | Package for one platform |
+| `npm run dist:all` | Package for all three (works from a Mac) |
+
+Packages: a DMG for each Mac architecture, a Windows installer (`TesReel Setup x.y.z.exe`), and
+AppImages for Linux. Each one includes the ffmpeg build for its own platform, downloaded into
+`vendor/` by [`scripts/fetch-ffmpeg.mjs`](scripts/fetch-ffmpeg.mjs) the first time you package.
+The builds aren't code-signed, so macOS and Windows will warn the first time they're opened.
 
 ## Using it
 
@@ -78,7 +87,7 @@ can open the whole `TeslaCam` folder, the drive itself, or a single event folder
 | `↑` `↓` | Previous / next event in the list |
 | `F` | Favourite the event |
 | `I` | Show / hide the details panel |
-| `⌘F` | Search |
+| `⌘F` (`Ctrl+F` on Windows and Linux) | Search |
 
 ## How it works
 
@@ -114,10 +123,10 @@ resources/     dashcam.proto, Tesla's telemetry message format
 
 | What | Where |
 | --- | --- |
-| Settings, notes and caches (telemetry, thumbnails, event summaries) | `~/Library/Application Support/TesReel` |
-| Imported footage | `~/Movies/TesReel Library` (changeable in Library settings) |
+| Settings, notes and caches (telemetry, thumbnails, event summaries) | `~/Library/Application Support/TesReel` on macOS, `%APPDATA%\TesReel` on Windows, `~/.config/TesReel` on Linux |
+| Imported footage | `TesReel Library` in your Movies / Videos folder (changeable in Library settings) |
 
-Everything stays on your Mac. The only network requests are for map tiles from OpenFreeMap.
+Everything stays on your computer. The only network requests are for map tiles from OpenFreeMap.
 
 ## Credits
 
