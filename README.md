@@ -29,6 +29,9 @@ Saved events into a library on your computer.
   library too, so they travel with the footage.
 - **Clip export**: save any range as an MP4, as the six-camera grid or a single camera, with an
   optional info bar showing the time and telemetry.
+- **Updates**: on Windows and Linux (AppImage), new versions download in the background and install
+  when you restart. On a Mac, TesReel tells you when a new version is available. You can turn update
+  checks off in Settings.
 
 ## Requirements
 
@@ -61,11 +64,24 @@ UI reload instantly; changes to the main process (`src/main`) need the app resta
 | `npm run dist` | Package the app for the platform you're on, into `release/` |
 | `npm run dist:mac` / `dist:win` / `dist:linux` | Package for one platform |
 | `npm run dist:all` | Package for all three (works from a Mac) |
+| `npm run release -- notes.md` | Package everything and publish a GitHub release (see below) |
 
 Packages: a DMG for each Mac architecture, a Windows installer (`TesReel Setup x.y.z.exe`), and
 AppImages for Linux. Each one includes the ffmpeg build for its own platform, downloaded into
 `vendor/` by [`scripts/fetch-ffmpeg.mjs`](scripts/fetch-ffmpeg.mjs) the first time you package.
 The builds aren't code-signed, so macOS and Windows will warn the first time they're opened.
+
+### Releasing a new version
+
+1. Bump `version` in `package.json`, then commit and push.
+2. Write the release notes in a Markdown file, and run `npm run release -- notes.md`.
+
+This builds every package and publishes them as a GitHub release, along with the `latest*.yml` files
+the Windows and Linux apps use to find updates. It needs the [GitHub CLI](https://cli.github.com),
+signed in.
+
+Mac apps can only update themselves when they're code-signed, so until then the Mac build only
+shows that a new version is available.
 
 ## Using it
 
@@ -126,7 +142,8 @@ resources/     dashcam.proto, Tesla's telemetry message format
 | Settings, notes and caches (telemetry, thumbnails, event summaries) | `~/Library/Application Support/TesReel` on macOS, `%APPDATA%\TesReel` on Windows, `~/.config/TesReel` on Linux |
 | Imported footage | `TesReel Library` in your Movies / Videos folder (changeable in Library settings) |
 
-Everything stays on your computer. The only network requests are for map tiles from OpenFreeMap.
+Everything stays on your computer. The only network requests are for map tiles from OpenFreeMap,
+and a check for new versions on GitHub when the app starts (which you can turn off in Settings).
 
 ## Credits
 
