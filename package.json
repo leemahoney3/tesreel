@@ -13,6 +13,7 @@
     "typecheck": "tsc -b"
   },
   "author": "Lee Mahoney",
+  "license": "MIT",
   "build": {
     "appId": "com.local.tesreel",
     "productName": "TesReel",
