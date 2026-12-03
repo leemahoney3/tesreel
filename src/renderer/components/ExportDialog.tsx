@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { fmtClock, fmtDate } from '../../shared/format';
 import { CAMERA_LABELS, GRID_ORDER } from '../../shared/tesla';
 import type { Camera, ExportCapabilities, ExportOptions, ExportResult, TeslaEvent } from '../../shared/types';
+import { basename, revealLabel } from '../lib/platform';
 import { getUnits } from '../lib/units';
 import Modal from './Modal';
 
@@ -128,7 +129,7 @@ export default function ExportDialog({ event, title, name, inT, outT, total, tim
                 </div>
             )}
             {result && 'ok' in result && (
-                <p className="mb-4 rounded-md bg-go/10 p-3 text-xs text-go">Saved {result.path.split('/').pop()}</p>
+                <p className="mb-4 rounded-md bg-go/10 p-3 text-xs text-go">Saved {basename(result.path)}</p>
             )}
             {result && 'error' in result && (
                 <pre className="mb-4 max-h-32 overflow-auto whitespace-pre-wrap rounded-md bg-sentry/10 p-3 text-[11px] text-sentry">
@@ -143,7 +144,7 @@ export default function ExportDialog({ event, title, name, inT, outT, total, tim
                 ) : (
                     <>
                         {result && 'ok' in result && (
-                            <button onClick={() => window.tcam.reveal(result.path)} className="btn">Show in Finder</button>
+                            <button onClick={() => window.tcam.reveal(result.path)} className="btn">{revealLabel}</button>
                         )}
                         <button onClick={onClose} className="btn">Close</button>
                         <button

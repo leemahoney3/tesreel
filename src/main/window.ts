@@ -17,8 +17,11 @@ export function createWindow(): void {
         minWidth: 1000,
         minHeight: 640,
         backgroundColor: '#0b0d10',
-        titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
+        // The app draws its own title bar area. macOS keeps its traffic lights at the top left;
+        // Windows and Linux get native minimise / maximise / close buttons at the top right.
+        titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'hidden',
         trafficLightPosition: { x: 14, y: 14 },
+        titleBarOverlay: process.platform === 'darwin' ? undefined : { color: '#111418', symbolColor: '#a3adbb', height: 48 },
         webPreferences: {
             preload: path.join(here, '../preload/index.cjs'),
             contextIsolation: true,

@@ -1,11 +1,10 @@
 // Sidebar pieces for the library: source tabs, import progress, and the settings dialog.
 import { fmtGB } from '../../shared/format';
 import type { Drive, ImportProgress as Progress, LibraryInfo } from '../../shared/types';
+import { basename, revealLabel } from '../lib/platform';
 import Modal from './Modal';
 
 export type Source = 'library' | 'drive' | 'folder';
-
-const basename = (p: string) => p.split('/').filter(Boolean).pop() ?? p;
 
 /** Library | USB drive | Folder */
 export function SourceTabs({ source, drive, root, onLibrary, onDrive }: {
@@ -79,7 +78,7 @@ export function LibrarySettings({ library, onChangeLocation, onToggleAutoImport,
                     {library.path}
                 </div>
                 <button onClick={onChangeLocation} className="btn">Change…</button>
-                <button onClick={() => window.tcam.reveal(library.path)} className="btn">Show</button>
+                <button onClick={() => window.tcam.reveal(library.path)} className="btn" title={revealLabel}>Show</button>
             </div>
 
             <label className="flex cursor-pointer items-start gap-3">

@@ -30,7 +30,7 @@ export function handleFileProtocol(): void {
 
 /** Close every stream reading from a volume (before ejecting it) */
 export function closeStreamsOn(volume: string): void {
-    const prefix = volume.endsWith('/') ? volume : volume + '/';
+    const prefix = volume.endsWith(path.sep) ? volume : volume + path.sep;
     for (const s of openStreams) if (String(s.path).startsWith(prefix)) s.destroy();
 }
 

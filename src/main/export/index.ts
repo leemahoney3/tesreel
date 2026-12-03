@@ -11,6 +11,7 @@ import { BAR_HEIGHT, buildOverlay } from './overlay.js';
 const FPS = 30;
 const GRID_TILE = { w: 640, h: 480 };    // 3×2 grid → 1920×960
 const SINGLE_TILE = { w: 1280, h: 960 };
+const OVERLAY_FILE = 'overlay.ass';
 
 interface ExportHooks {
     telemetryFor: (seg: Segment) => Promise<Telemetry | null>;
@@ -82,12 +83,13 @@ export class Exporter {
                 : '[v0]null[stack]';
             let finish = '[stack]null[out]';
             if (withOverlay) {
-                const assPath = path.join(tmp, 'overlay.ass');
-                fs.writeFileSync(assPath, await buildOverlay({
+                fs.writeFileSync(path.join(tmp, OVERLAY_FILE), await buildOverlay({
                     event: ev, start, end, offsets, firstSeg, lastSeg, units: opts.units, title: opts.title,
                     cameras, tile, width, videoHeight, telemetryFor: hooks.telemetryFor,
                 }));
-                finish = `[stack]pad=${width}:${videoHeight + BAR_HEIGHT}:0:0:black,ass=filename='${assPath.replace(/'/g, "\\'")}'[out]`;
+                // A bare file name: ffmpeg runs in the temp folder, and a full Windows path ("C:\…")
+                // would need escaping, since ':' separates options inside a filter
+                finish = `[stack]pad=${width}:${videoHeight + BAR_HEIGHT}:0:0:black,ass=filename=${OVERLAY_FILE}[out]`;
             }
 
             const encoder = {
@@ -103,7 +105,7 @@ export class Exporter {
                 '-map', '[out]', '-an', '-t', duration.toFixed(3), '-r', String(FPS),
                 ...encoder, '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
                 '-f', 'mp4', partPath,
-            ], duration, hooks.onProgress);
+            ], tmp, duration, hooks.onProgress);
 
             if ('ok' in result) {
                 fs.renameSync(partPath, outPath);
@@ -116,10 +118,10 @@ export class Exporter {
         }
     }
 
-    /** Run ffmpeg, reporting progress from its -progress output */
-    private ffmpeg(args: string[], duration: number, onProgress: (f: number) => void): Promise<{ ok: true } | { cancelled: true } | { error: string }> {
+    /** Run ffmpeg in `cwd`, reporting progress from its -progress output */
+    private ffmpeg(args: string[], cwd: string, duration: number, onProgress: (f: number) => void): Promise<{ ok: true } | { cancelled: true } | { error: string }> {
         return new Promise((resolve) => {
-            const proc = spawn(ffmpegPath, args);
+            const proc = spawn(ffmpegPath, args, { cwd });
             this.proc = proc;
             let stderr = '';
             let buffered = '';
@@ -150,5 +152,5 @@ export class Exporter {
 
 export const exporter = new Exporter();
 
-/** Quote a path for an ffmpeg concat list file */
-const escapeListPath = (p: string) => p.replace(/'/g, "'\\''");
+/** Quote a path for an ffmpeg concat list file (forward slashes work on Windows too, and need no escaping) */
+const escapeListPath = (p: string) => p.replace(/\\/g, '/').replace(/'/g, "'\\''");

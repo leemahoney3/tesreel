@@ -17,6 +17,7 @@ import { libraryPath, readSettings } from './settings.js';
 import { createWindow, hasWindow, notify, send } from './window.js';
 
 registerScheme(); // must happen before the app is ready
+if (process.platform === 'win32') app.setAppUserModelId('com.local.tesreel'); // for notifications; matches build.appId in package.json
 
 const drives = new DriveWatcher();
 

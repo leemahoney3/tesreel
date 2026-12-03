@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { fmtClock, fmtDay, fmtDuration } from '../../shared/format';
 import { CAMERA_LABELS, CAMERAS, EVENT_CAMERA_INDEX, GRID_ORDER, reasonLabel } from '../../shared/tesla';
 import type { Camera, TeslaEvent } from '../../shared/types';
+import { revealLabel } from '../lib/platform';
 import { loadFlag, saveFlag } from '../lib/storage';
 import { sampleAt, useAnalysis, useTelemetry } from '../lib/telemetry';
 import { useThumbnails } from '../lib/thumbnails';
@@ -349,7 +350,7 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
                 <div className="flex shrink-0 gap-2">
                     {headerButtons}
                     <button onClick={toggleMap} className={`btn ${mapOpen ? 'bg-ink-700 text-white' : ''}`} title="Show / hide map (M)">Map</button>
-                    {anyFile && <button onClick={() => window.tcam.reveal(anyFile)} className="btn">Show in Finder</button>}
+                    {anyFile && <button onClick={() => window.tcam.reveal(anyFile)} className="btn">{revealLabel}</button>}
                 </div>
             </header>
 

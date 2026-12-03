@@ -4,6 +4,7 @@ import { fmtClock, fmtDay } from '../../shared/format';
 import { CAMERA_LABELS, reasonLabel } from '../../shared/tesla';
 import type { Annotation, TeslaEvent } from '../../shared/types';
 import { KIND_BADGE } from '../lib/kinds';
+import { revealLabel } from '../lib/platform';
 
 const SAVE_DELAY = 500; // ms after typing stops
 
@@ -117,7 +118,7 @@ export default function DetailsPanel({ event, annotation = {}, allTags, inLibrar
                         <Info label="Cameras">{event.cameras.map((c) => CAMERA_LABELS[c]).join(', ')}</Info>
                         <Info label="Library">{inLibrary ? <span className="text-go">✓ Imported</span> : 'Not imported'}</Info>
                     </dl>
-                    {anyFile && <button onClick={() => window.tcam.reveal(anyFile)} className="btn mt-3 w-full">Show in Finder</button>}
+                    {anyFile && <button onClick={() => window.tcam.reveal(anyFile)} className="btn mt-3 w-full">{revealLabel}</button>}
                 </Field>
             </div>
         </aside>

@@ -65,6 +65,8 @@ export interface TcamApi {
     thumbnails(filePath: string): Promise<string | null>;
 
     // Helpers that don't need the main process
+    /** 'darwin', 'win32' or 'linux' */
+    platform: string;
     pathForFile(file: File): string;
     fileUrl(path: string): string;
 }

@@ -60,6 +60,7 @@ const api: TcamApi = {
 
     thumbnails: invoke('thumbnails'),
 
+    platform: process.platform,
     pathForFile: (file) => webUtils.getPathForFile(file),
     fileUrl: (p) => 'tcam://local/' + encodeURIComponent(p),
 };
