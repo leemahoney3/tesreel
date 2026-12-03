@@ -1,7 +1,7 @@
 {
   "name": "tesreel",
   "productName": "TesReel",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Six-camera Tesla dashcam & Sentry viewer with telemetry",
   "main": "dist-electron/main/index.js",
   "type": "module",
