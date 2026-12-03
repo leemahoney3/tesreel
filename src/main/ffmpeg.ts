@@ -1,10 +1,16 @@
-// The ffmpeg binary bundled by ffmpeg-static, used for clip export and timeline thumbnails.
-import ffmpegStatic from 'ffmpeg-static';
+// ffmpeg, used for clip export and timeline thumbnails.
+import { app } from 'electron';
 import { execFile } from 'node:child_process';
+import path from 'node:path';
 import type { ExportCapabilities } from '../shared/types.js';
 
-/** Path to the binary (inside a packaged app it must live outside any .asar archive) */
-export const ffmpegPath = String(ffmpegStatic ?? '').replace('app.asar', 'app.asar.unpacked');
+/**
+ * Path to the binary. Packaged apps carry the build for their own platform in resources/ffmpeg
+ * (see scripts/fetch-ffmpeg.mjs); during development it's the one ffmpeg-static installed.
+ */
+export const ffmpegPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'ffmpeg', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg')
+    : String((await import('ffmpeg-static')).default ?? '');
 
 /** Run ffmpeg to completion; resolves with its stdout */
 export function runFfmpeg(args: string[]): Promise<string> {

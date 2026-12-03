@@ -9,8 +9,13 @@
     "dev": "tsc -b && concurrently -k -n vite,tsc,electron \"vite\" \"tsc -p tsconfig.node.json --watch --preserveWatchOutput\" \"wait-on tcp:5173 && cross-env VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
     "build": "tsc -b && vite build",
     "start": "npm run build && electron .",
-    "dist": "npm run build && electron-builder --mac",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "fetch-ffmpeg": "node scripts/fetch-ffmpeg.mjs",
+    "dist": "npm run build && npm run fetch-ffmpeg && electron-builder",
+    "dist:mac": "npm run build && npm run fetch-ffmpeg && electron-builder --mac",
+    "dist:win": "npm run build && npm run fetch-ffmpeg && electron-builder --win",
+    "dist:linux": "npm run build && npm run fetch-ffmpeg && electron-builder --linux",
+    "dist:all": "npm run build && npm run fetch-ffmpeg && electron-builder --mac --win --linux"
   },
   "author": "Lee Mahoney",
   "license": "MIT",
@@ -21,6 +26,12 @@
       "dist/**",
       "dist-electron/**",
       "resources/**"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/ffmpeg/${os}-${arch}",
+        "to": "ffmpeg"
+      }
     ],
     "asar": false,
     "directories": {
@@ -41,16 +52,39 @@
     },
     "dmg": {
       "title": "TesReel"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "AudioVideo"
     }
   },
   "dependencies": {
-    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
-    "ffmpeg-static": "^5.3.0",
-    "leaflet": "^1.9.4",
-    "maplibre-gl": "^6.20.0",
     "protobufjs": "^8.8.1"
   },
   "devDependencies": {
+    "@maplibre/maplibre-gl-leaflet": "^0.1.4",
     "@tailwindcss/vite": "^4.3.5",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.11",
@@ -61,6 +95,9 @@
     "cross-env": "^10.1.0",
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0",
+    "ffmpeg-static": "^5.3.0",
+    "leaflet": "^1.9.4",
+    "maplibre-gl": "^6.20.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.3.5",
