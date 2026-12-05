@@ -1,5 +1,6 @@
 // The API the preload script exposes to the renderer as `window.tcam`.
 // Each method is a thin wrapper around an IPC call handled in src/main/ipc.ts.
+import type { ActivityMark } from './activity.js';
 import type { EventSummary } from './analysis.js';
 import type {
     Annotation, Annotations, Drive, EjectResult, EventRef, ExportCapabilities, ExportOptions, ExportResult,
@@ -19,8 +20,10 @@ export interface TcamApi {
     telemetry(filePath: string): Promise<Telemetry>;
     eventSummary(event: EventRef): Promise<EventSummary | null>;
     cachedSummaries(events: EventRef[]): Promise<Record<string, EventSummary>>;
-    /** Background analysis holds off while video plays */
-    pauseSummaries(paused: boolean): Promise<void>;
+    /** Movement in Sentry footage (scanned once, then cached) */
+    activity(event: EventRef): Promise<ActivityMark[]>;
+    /** Background work (summaries, movement scans) holds off while video plays */
+    pauseBackgroundWork(paused: boolean): Promise<void>;
 
     // Finder / Maps
     reveal(path: string): Promise<void>;

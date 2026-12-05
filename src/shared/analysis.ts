@@ -17,10 +17,10 @@ export const G = 9.80665; // m/s²
 
 export type HighlightType = 'brake' | 'swerve' | 'gforce';
 
-export const HIGHLIGHT_TYPES: Record<HighlightType, { label: string; color: string }> = {
-    brake: { label: 'Hard braking', color: '#ff4d4f' },
-    swerve: { label: 'Sharp swerve', color: '#f5b301' },
-    gforce: { label: 'High G-force', color: '#c084fc' },
+export const HIGHLIGHT_TYPES: Record<HighlightType, { label: string }> = {
+    brake: { label: 'Hard braking' },
+    swerve: { label: 'Sharp swerve' },
+    gforce: { label: 'High G-force' },
 };
 
 export interface Highlight {

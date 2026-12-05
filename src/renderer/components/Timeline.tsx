@@ -1,12 +1,12 @@
 // The scrubber: a speed graph (with braking and accelerator shading), highlight markers,
 // the export range, the event marker, and a thumbnail preview while hovering.
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { describeHighlight, HIGHLIGHT_TYPES, type Highlight } from '../../shared/analysis';
 import { fmtClock, fmtSpeed } from '../../shared/format';
 import { pedalFraction } from '../../shared/tesla';
 import { THUMB_COLUMNS, THUMB_INTERVAL, THUMB_WIDTH } from '../../shared/thumbnails';
 import type { TelemetryByMinute } from '../lib/telemetry';
 import { useUnits } from '../lib/units';
+import MarkerIcon, { type Marker } from './MarkerIcon';
 
 // Canvas can't use Tailwind classes, so the theme colours are repeated here
 const COLORS = {
@@ -20,7 +20,7 @@ const COLORS = {
 
 const HEIGHT = 56;
 const POINTS_PER_SECOND = 4; // telemetry is ~30/s, far more than the graph needs
-const HIGHLIGHT_LEAD = 3;    // s: clicking a highlight lands this long before it
+const MARKER_LEAD = 3;       // s: clicking a marker lands this long before it
 
 interface GraphPoint { t: number; speed: number; brake: boolean; accel: number; seg: number }
 
@@ -31,7 +31,7 @@ interface Props {
     eventStart: number;
     eventT: number | null;
     telemetry: TelemetryByMinute;
-    highlights: Highlight[];
+    markers: Marker[];
     thumbs: Record<number, string>;
     inT: number | null;
     outT: number | null;
@@ -41,7 +41,7 @@ interface Props {
 }
 
 export default function Timeline({
-    total, time, offsets, eventStart, eventT, telemetry, highlights, thumbs, inT, outT, onSeek, onScrubStart, onScrubEnd,
+    total, time, offsets, eventStart, eventT, telemetry, markers, thumbs, inT, outT, onSeek, onScrubStart, onScrubEnd,
 }: Props) {
     const wrapRef = useRef<HTMLDivElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -164,19 +164,17 @@ export default function Timeline({
                     </div>
                 )}
 
-                {/* Automatic highlights: click to jump to just before the moment */}
-                {highlights.map((h) => (
+                {/* Highlights and movement: click to jump to just before the moment */}
+                {markers.map((m) => (
                     <div
-                        key={`${h.type}-${h.t}`}
+                        key={m.key}
                         className="group absolute inset-y-0 z-10 -translate-x-1/2 cursor-pointer px-1"
-                        style={{ left: pct(h.t) }}
-                        title={`${fmtClock(eventStart + h.t * 1000)} · ${describeHighlight(h, units)}`}
-                        onPointerDown={(e) => { e.stopPropagation(); onSeek(Math.max(0, h.t - HIGHLIGHT_LEAD)); }}
+                        style={{ left: pct(m.t) }}
+                        title={`${fmtClock(eventStart + m.t * 1000)} · ${m.title}`}
+                        onPointerDown={(e) => { e.stopPropagation(); onSeek(Math.max(0, m.t - MARKER_LEAD)); }}
                     >
-                        <div className="h-full w-px opacity-50 group-hover:opacity-100" style={{ background: HIGHLIGHT_TYPES[h.type].color }} />
-                        <svg width="10" height="8" viewBox="0 0 10 8" className="absolute left-1/2 top-0 -translate-x-1/2">
-                            <path d="M0 0h10L5 8z" fill={HIGHLIGHT_TYPES[h.type].color} />
-                        </svg>
+                        <div className="h-full w-px opacity-50 group-hover:opacity-100" style={{ background: m.color }} />
+                        <div className="absolute left-1/2 top-0 -translate-x-1/2"><MarkerIcon shape={m.shape} color={m.color} /></div>
                     </div>
                 ))}
 

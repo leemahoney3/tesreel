@@ -47,7 +47,7 @@ export function useEventSummaries(events: TeslaEvent[], selected: TeslaEvent | n
         return () => { cancelled = true; };
     }, [events]);
 
-    useEffect(() => { window.tcam.pauseSummaries(playing); }, [playing]);
+    useEffect(() => { window.tcam.pauseBackgroundWork(playing); }, [playing]);
 
     return summaries;
 }

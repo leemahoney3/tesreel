@@ -5,24 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ANALYSIS_VERSION, analyzeSegment, summarizeEvent, type EventSummary, type SegmentAnalysis } from '../shared/analysis.js';
 import type { EventRef } from '../shared/types.js';
+import { untilResumed } from './background.js';
 import { userDataPath } from './paths.js';
 import { telemetryForSegment } from './telemetry/index.js';
 
 const jobs = new Map<string, Promise<EventSummary>>(); // cache file → summary being computed
-
-// ---- Pausing: background analysis waits while video plays, so it doesn't compete for the disk ----
-let paused = false;
-let waiting: (() => void)[] = [];
-
-export function pauseSummaries(pause: boolean): void {
-    paused = pause;
-    if (!paused) {
-        waiting.forEach((resume) => resume());
-        waiting = [];
-    }
-}
-
-const untilResumed = () => (paused ? new Promise<void>((resume) => waiting.push(resume)) : Promise.resolve());
 
 // ---- Public ----
 

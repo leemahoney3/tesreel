@@ -6,6 +6,8 @@ import type { EventSummary } from '../shared/analysis.js';
 import type { InvokeChannel, TcamApi } from '../shared/api.js';
 import type { ExportResult, ImportResult, TeslaEvent } from '../shared/types.js';
 import { annotations, saveAnnotation, syncWithLibrary } from './annotations.js';
+import { getActivity } from './activity.js';
+import { pauseBackgroundWork } from './background.js';
 import type { DriveWatcher } from './drives.js';
 import { ejectVolume } from './eject.js';
 import { exporter } from './export/index.js';
@@ -13,7 +15,7 @@ import { ffmpegCapabilities } from './ffmpeg.js';
 import { importer } from './library.js';
 import { scanFolder } from './scanner.js';
 import { libraryPath, markViewed, readSettings, writeSettings } from './settings.js';
-import { cachedSummary, getSummary, pauseSummaries } from './summaries.js';
+import { cachedSummary, getSummary } from './summaries.js';
 import { getTelemetry, telemetryForSegment } from './telemetry/index.js';
 import { thumbnails } from './thumbnails.js';
 import { installUpdate, setUpdateChecks, updateChecksEnabled, updateStatus } from './updates.js';
@@ -84,7 +86,8 @@ export function registerIpc(drives: DriveWatcher): void {
         }));
         return out;
     });
-    handle('pauseSummaries', pauseSummaries);
+    handle('activity', getActivity);
+    handle('pauseBackgroundWork', pauseBackgroundWork);
 
     // ---- Finder / Maps ----
     handle('reveal', (p) => shell.showItemInFolder(p));

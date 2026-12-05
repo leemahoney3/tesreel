@@ -7,18 +7,22 @@
 //  • One camera per deck is the "master". A requestAnimationFrame loop keeps the other cameras in step
 //    with it (small speed nudges, or a jump if they drift too far) and drives the displayed time.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { fmtClock, fmtDay, fmtDuration } from '../../shared/format';
+import { fmtClock, fmtDay, fmtDuration, fmtSpeed } from '../../shared/format';
+import type { ActivityMark } from '../../shared/activity';
+import { describeHighlight } from '../../shared/analysis';
 import { CAMERA_LABELS, CAMERAS, EVENT_CAMERA_INDEX, GRID_ORDER, reasonLabel } from '../../shared/tesla';
 import type { Camera, TeslaEvent } from '../../shared/types';
 import { revealLabel } from '../lib/platform';
 import { loadFlag, saveFlag } from '../lib/storage';
+import { useUnits } from '../lib/units';
 import { sampleAt, useAnalysis, useTelemetry } from '../lib/telemetry';
 import { useThumbnails } from '../lib/thumbnails';
 import ExportDialog from './ExportDialog';
 import MiniMap from './MiniMap';
 import TelemetryPanel from './TelemetryPanel';
 import Timeline, { minuteAt } from './Timeline';
-import { HighlightNav, TripStats } from './TripStats';
+import { type Marker, MARKER_STYLE } from './MarkerIcon';
+import { MarkerNav, TripStats } from './TripStats';
 
 const HARD_SYNC = 0.5;      // s of drift beyond which a camera is jumped back into place
 const SOFT_SYNC = 0.04;     // s of drift beyond which a camera is nudged faster or slower
@@ -26,7 +30,7 @@ const NUDGE = 0.08;         // ±8% playback speed while nudging
 const PRELOAD_AHEAD = 12;   // s before the end of a minute to start loading the next one
 const SKIP = 5;             // s for ← / →
 const FRAME = 1 / 30;       // s for , / .
-const HIGHLIGHT_LEAD = 3;   // s: jumps to a highlight land this long before it, to see it build up
+const MARKER_LEAD = 3;      // s: jumps to a marked moment land this long before it, to see it build up
 const RATES = [0.25, 0.5, 1, 2, 4];
 
 type Deck = 0 | 1;
@@ -118,7 +122,19 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
     const telemetry = useTelemetry(segments, segIndex, playing);
     const sample = sampleAt(telemetry.data[segIndex], time - offsets[segIndex]);
     const summary = useAnalysis(telemetry.data, offsets);
-    const highlights = summary.highlights;
+    const units = useUnits();
+    const activity = useActivity(event);
+
+    // Everything marked on the timeline: driving highlights, plus movement in Sentry footage
+    const markers = useMemo<Marker[]>(() => [
+        ...summary.highlights.map((h) => ({
+            key: `${h.type}-${h.t}`, t: h.t, ...MARKER_STYLE[h.type], title: describeHighlight(h, units),
+        })),
+        ...(activity.marks ?? []).map((m) => ({
+            key: `activity-${m.t}`, t: m.t, ...MARKER_STYLE.activity, camera: m.cameras[0],
+            title: `Movement · ${m.cameras.map((c) => CAMERA_LABELS[c]).join(', ')}`,
+        })),
+    ].sort((a, b) => a.t - b.t), [summary.highlights, activity.marks, units]);
     const thumbs = useThumbnails(segments, segIndex, playing);
 
     useEffect(() => onPlayingChange(playing), [playing, onPlayingChange]);
@@ -277,14 +293,17 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
     };
     const onScrubEnd = () => { scrubbing.current = false; };
 
-    // ---------- Highlights ----------
-    const jumpHighlight = useCallback((direction: 1 | -1) => {
-        const inView = time + HIGHLIGHT_LEAD; // the moment currently being watched
+    // ---------- Marked moments ----------
+    /** Jump to the next / previous marker; for movement, also enlarge the camera that saw the most */
+    const jumpMarker = useCallback((direction: 1 | -1) => {
+        const inView = time + MARKER_LEAD; // the moment currently being watched
         const target = direction > 0
-            ? highlights.find((h) => h.t > inView + 0.5)
-            : highlights.findLast((h) => h.t < inView - 0.5);
-        if (target) seek(Math.max(0, target.t - HIGHLIGHT_LEAD));
-    }, [highlights, time, seek]);
+            ? markers.find((m) => m.t > inView + 0.5)
+            : markers.findLast((m) => m.t < inView - 0.5);
+        if (!target) return;
+        seek(Math.max(0, target.t - MARKER_LEAD));
+        if (target.camera) setFocus(target.camera);
+    }, [markers, time, seek]);
 
     const toggleMap = useCallback(() => {
         setMapOpen((open) => { saveFlag('mapOpen', !open); return !open; });
@@ -307,7 +326,7 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
             else if (k === 'Escape') setFocus(null);
             else if (k.toLowerCase() === 'e' && eventT != null) seek(eventT - 5);
             else if (k.toLowerCase() === 'm') toggleMap();
-            else if (k.toLowerCase() === 'n') jumpHighlight(e.shiftKey ? -1 : 1);
+            else if (k.toLowerCase() === 'n') jumpMarker(e.shiftKey ? -1 : 1);
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
@@ -418,7 +437,7 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
                 eventStart={event.start}
                 eventT={eventT}
                 telemetry={telemetry.data}
-                highlights={highlights}
+                markers={markers}
                 thumbs={thumbs}
                 inT={inT}
                 outT={outT}
@@ -446,7 +465,8 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
                     <div className="text-ink-500">{fmtDuration(time)} / {fmtDuration(total)}</div>
                 </div>
 
-                {highlights.length > 0 && <HighlightNav highlights={highlights} time={time} lead={HIGHLIGHT_LEAD} onJump={jumpHighlight} />}
+                {markers.length > 0 && <MarkerNav markers={markers} time={time} lead={MARKER_LEAD} onJump={jumpMarker} />}
+                {activity.scanning && <span className="shrink-0 text-[11px] text-ink-500">Finding movement…</span>}
                 <TripStats summary={summary} loading={telemetry.status === 'loading'} />
 
                 <div className="flex-1" />
@@ -481,3 +501,19 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
         </div>
     );
 }
+
+/** Movement in a Sentry event's footage (src/main/activity.ts). Other events are driving, where everything moves. */
+function useActivity(event: TeslaEvent): { scanning: boolean; marks: ActivityMark[] | null } {
+    const [marks, setMarks] = useState<ActivityMark[] | null>(null);
+    const sentry = event.kind === 'sentry';
+    useEffect(() => {
+        if (!sentry) return;
+        let alive = true;
+        window.tcam.activity(event).then((m) => alive && setMarks(m)).catch(() => alive && setMarks([]));
+        return () => { alive = false; };
+    }, [event, sentry]);
+    return { scanning: sentry && marks === null, marks };
+}
+
+/** Width ÷ height of a camera's video (Tesla clips are about 1.54 until the video has loaded) */
+const videoAspect = (v: HTMLVideoElement | null | undefined) => (v?.videoWidth && v.videoHeight ? v.videoWidth / v.videoHeight : 1448 / 938);

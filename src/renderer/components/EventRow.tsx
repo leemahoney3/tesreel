@@ -6,6 +6,7 @@ import { reasonLabel } from '../../shared/tesla';
 import type { Annotation, TeslaEvent } from '../../shared/types';
 import { KIND_BADGE } from '../lib/kinds';
 import { useUnits } from '../lib/units';
+import MarkerIcon, { MARKER_STYLE } from './MarkerIcon';
 
 interface Props {
     event: TeslaEvent;
@@ -80,7 +81,7 @@ export default function EventRow({ event, annotation, summary, active, isNew, in
     );
 }
 
-/** A coloured flag per highlight type found, with a count if more than one */
+/** An icon per highlight type found, with a count if more than one */
 function HighlightFlags({ counts }: { counts: EventSummary['counts'] }) {
     const types = (Object.keys(HIGHLIGHT_TYPES) as HighlightType[]).filter((t) => counts[t]);
     return (
@@ -89,7 +90,10 @@ function HighlightFlags({ counts }: { counts: EventSummary['counts'] }) {
             title={types.map((t) => `${HIGHLIGHT_TYPES[t].label} ×${counts[t]}`).join('\n')}
         >
             {types.map((t) => (
-                <span key={t} style={{ color: HIGHLIGHT_TYPES[t].color }}>⚑{counts[t]! > 1 ? counts[t] : ''}</span>
+                <span key={t} className="flex items-center gap-0.5 text-ink-300">
+                    <MarkerIcon shape={MARKER_STYLE[t].shape} color={MARKER_STYLE[t].color} size={9} />
+                    {counts[t]! > 1 ? counts[t] : ''}
+                </span>
             ))}
         </span>
     );

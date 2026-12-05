@@ -1,8 +1,9 @@
-// Under the timeline: trip stats for the event, and buttons to step through its highlights.
-import { describeHighlight, HIGHLIGHT_TYPES, type EventSummary, type Highlight } from '../../shared/analysis';
+// Under the timeline: trip stats for the event, and buttons to step through its marked moments.
+import type { EventSummary } from '../../shared/analysis';
 import { fmtDistance, fmtMinutes, fmtSpeed } from '../../shared/format';
 import { AUTOPILOT } from '../../shared/tesla';
 import { useUnits } from '../lib/units';
+import MarkerIcon, { type Marker } from './MarkerIcon';
 
 /** Distance · top and average speed · time on Autopilot (totals so far while telemetry is still loading) */
 export function TripStats({ summary, loading }: { summary: EventSummary; loading: boolean }) {
@@ -42,27 +43,26 @@ function Stat({ label, value, title, accent }: { label: string; value: string; t
     );
 }
 
-/** ‹ 2 / 5 › with a dot coloured by the type of the current highlight */
-export function HighlightNav({ highlights, time, lead, onJump }: {
-    highlights: Highlight[];
+/** ‹ 2 / 5 › with the current marker's icon */
+export function MarkerNav({ markers, time, lead, onJump }: {
+    markers: Marker[];
     time: number;
-    lead: number; // s that jumps land before a highlight
+    lead: number; // s that jumps land before a marker
     onJump: (direction: 1 | -1) => void;
 }) {
-    const units = useUnits();
-    // The highlight the playhead is on (including its lead-in), or the last one passed
-    const index = highlights.findLastIndex((h) => h.t <= time + lead + 0.5);
-    const current = highlights[Math.max(0, index)];
-    const count = highlights.length;
+    // The marker the playhead is on (including its lead-in), or the last one passed
+    const index = markers.findLastIndex((m) => m.t <= time + lead + 0.5);
+    const current = markers[Math.max(0, index)];
+    const count = markers.length;
 
     return (
         <div className="flex items-center overflow-hidden rounded-md border border-ink-700 bg-ink-800 text-xs">
-            <button onClick={() => onJump(-1)} className="px-2 py-1.5 text-ink-300 hover:bg-ink-700 hover:text-white" title="Previous highlight (Shift+N)">‹</button>
-            <span className="flex items-center gap-1.5 px-1 text-ink-300" title={describeHighlight(current, units)}>
-                <span className="h-2 w-2 rounded-full" style={{ background: HIGHLIGHT_TYPES[current.type].color }} />
-                {index >= 0 ? `${index + 1} / ${count}` : `${count} highlight${count === 1 ? '' : 's'}`}
+            <button onClick={() => onJump(-1)} className="px-2 py-1.5 text-ink-300 hover:bg-ink-700 hover:text-white" title="Previous (Shift+N)">‹</button>
+            <span className="flex items-center gap-1.5 px-1 text-ink-300" title={current.title}>
+                <MarkerIcon shape={current.shape} color={current.color} />
+                {index >= 0 ? `${index + 1} / ${count}` : `${count} marked`}
             </span>
-            <button onClick={() => onJump(1)} className="px-2 py-1.5 text-ink-300 hover:bg-ink-700 hover:text-white" title="Next highlight (N)">›</button>
+            <button onClick={() => onJump(1)} className="px-2 py-1.5 text-ink-300 hover:bg-ink-700 hover:text-white" title="Next (N)">›</button>
         </div>
     );
 }

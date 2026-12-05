@@ -26,7 +26,8 @@ const api: TcamApi = {
     telemetry: invoke('telemetry'),
     eventSummary: (ev) => ipcRenderer.invoke('eventSummary', eventRef(ev)),
     cachedSummaries: (events) => ipcRenderer.invoke('cachedSummaries', events.map(eventRef)),
-    pauseSummaries: invoke('pauseSummaries'),
+    activity: (ev) => ipcRenderer.invoke('activity', eventRef(ev)),
+    pauseBackgroundWork: invoke('pauseBackgroundWork'),
 
     reveal: invoke('reveal'),
     openMap: invoke('openMap'),
