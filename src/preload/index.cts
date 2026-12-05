@@ -59,6 +59,8 @@ const api: TcamApi = {
     cancelExport: invoke('cancelExport'),
     onExportProgress: listen('export-progress'),
 
+    createReport: invoke('createReport'),
+
     updateStatus: invoke('updateStatus'),
     onUpdateStatus: listen('update-status'),
     installUpdate: invoke('installUpdate'),

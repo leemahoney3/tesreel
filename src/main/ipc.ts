@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { EventSummary } from '../shared/analysis.js';
 import type { InvokeChannel, TcamApi } from '../shared/api.js';
-import type { ExportResult, ImportResult, TeslaEvent } from '../shared/types.js';
+import type { ExportResult, ImportResult, ReportResult, TeslaEvent } from '../shared/types.js';
 import { annotations, saveAnnotation, syncWithLibrary } from './annotations.js';
 import { getActivity } from './activity.js';
 import { pauseBackgroundWork } from './background.js';
@@ -13,6 +13,7 @@ import { ejectVolume } from './eject.js';
 import { exporter } from './export/index.js';
 import { ffmpegCapabilities } from './ffmpeg.js';
 import { importer } from './library.js';
+import { createReport } from './report.js';
 import { scanFolder } from './scanner.js';
 import { libraryPath, markViewed, readSettings, writeSettings } from './settings.js';
 import { cachedSummary, getSummary } from './summaries.js';
@@ -146,6 +147,22 @@ export function registerIpc(drives: DriveWatcher): void {
         });
     });
     handle('cancelExport', () => exporter.cancel());
+
+    // ---- Incident report ----
+    handleWithWindow('createReport', async (win, opts): Promise<ReportResult> => {
+        const save = await dialog.showSaveDialog(win, {
+            title: 'Save incident report',
+            defaultPath: path.join(app.getPath('documents'), `${opts.suggestedName}.pdf`),
+            filters: [{ name: 'PDF', extensions: ['pdf'] }],
+        });
+        if (save.canceled || !save.filePath) return { cancelled: true };
+        try {
+            await createReport(opts, save.filePath);
+            return { ok: true, path: save.filePath };
+        } catch (err) {
+            return { error: err instanceof Error ? err.message : String(err) };
+        }
+    });
 
     // ---- App updates ----
     handle('updateStatus', updateStatus);

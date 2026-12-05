@@ -11,14 +11,15 @@ import { fmtClock, fmtDay, fmtDuration, fmtSpeed } from '../../shared/format';
 import type { ActivityMark } from '../../shared/activity';
 import { describeHighlight } from '../../shared/analysis';
 import { CAMERA_LABELS, CAMERAS, EVENT_CAMERA_INDEX, GRID_ORDER, reasonLabel } from '../../shared/tesla';
-import type { Camera, TeslaEvent } from '../../shared/types';
+import type { Annotation, BlurAreas, Camera, ReportOptions, TeslaEvent } from '../../shared/types';
 import { revealLabel } from '../lib/platform';
 import { loadFlag, saveFlag } from '../lib/storage';
 import { useUnits } from '../lib/units';
 import { sampleAt, useAnalysis, useTelemetry } from '../lib/telemetry';
 import { useThumbnails } from '../lib/thumbnails';
 import ExportDialog from './ExportDialog';
-import MiniMap from './MiniMap';
+import MiniMap, { type MiniMapHandle } from './MiniMap';
+import ReportDialog, { reportFileName } from './ReportDialog';
 import TelemetryPanel from './TelemetryPanel';
 import Timeline, { minuteAt } from './Timeline';
 import { type Marker, MARKER_STYLE } from './MarkerIcon';
@@ -49,12 +50,13 @@ const isReady = (v: HTMLVideoElement) => v.readyState >= HTMLMediaElement.HAVE_C
 
 interface Props {
     event: TeslaEvent;
-    name?: string;              // the user's name for the event
+    annotation?: Annotation;    // the user's name, notes and tags for the event
     headerButtons?: ReactNode;  // favourite / details / import, provided by App
     onPlayingChange: (playing: boolean) => void;
 }
 
-export default function Player({ event, name, headerButtons, onPlayingChange }: Props) {
+export default function Player({ event, annotation, headerButtons, onPlayingChange }: Props) {
+    const name = annotation?.name;
     const segments = event.segments;
 
     // ---------- Timeline maths ----------
@@ -84,6 +86,10 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
     const [inT, setInT] = useState<number | null>(null);                          // export range
     const [outT, setOutT] = useState<number | null>(null);
     const [exportOpen, setExportOpen] = useState(false);
+    const [reportOpen, setReportOpen] = useState(false);
+    const [blur, setBlur] = useState<BlurAreas>({});      // areas to blur in exports
+    const [drawingBlur, setDrawingBlur] = useState(false); // drawing them (the export dialog steps aside)
+    const mapHandle = useRef<MiniMapHandle>(null);
     const [mapOpen, setMapOpen] = useState(() => loadFlag('mapOpen', true));
 
     // Refs mirror state for event handlers and the animation loop, and are updated first on changes
@@ -312,7 +318,7 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
     // ---------- Keyboard ----------
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (exportOpen || e.metaKey || e.ctrlKey) return;
+            if ((exportOpen && !drawingBlur) || reportOpen || e.metaKey || e.ctrlKey) return;
             if ((e.target as HTMLElement).closest?.('textarea, select, input:not([type=range])')) return;
             const k = e.key;
             if (k === ' ') { e.preventDefault(); setPlaying((p) => !p); }
@@ -330,7 +336,7 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [seek, time, eventT, exportOpen, inT, outT, toggleMap, jumpHighlight]);
+    }, [seek, time, eventT, exportOpen, drawingBlur, reportOpen, inT, outT, toggleMap, jumpMarker]);
 
     // ---------- Export ----------
     /** Opens the dialog with the In/Out range, or ±15 s around the event, or 30 s from the playhead */
@@ -344,6 +350,32 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
         setInT(Math.max(0, a!));
         setOutT(Math.min(total, b!));
         setExportOpen(true);
+    };
+
+    // ---------- Incident report ----------
+    const buildReport = async (include: { map: boolean; notes: boolean }): Promise<ReportOptions> => {
+        const s = sample;
+        const mapImage = include.map ? (await mapHandle.current?.snapshot())?.image : undefined;
+        return {
+            event,
+            time,
+            name,
+            notes: include.notes ? annotation?.notes : undefined,
+            tags: include.notes ? annotation?.tags : undefined,
+            mapImage,
+            telemetry: s ? {
+                speed: fmtSpeed(s.speed, units),
+                gear: s.gear,
+                accel: `${Math.round(s.accel * 100)}%`,
+                brake: s.brake ? 'Pressed' : 'Not pressed',
+                steer: Math.abs(s.steer) < 1 ? 'Straight' : `${Math.abs(s.steer).toFixed(0)}° ${s.steer > 0 ? 'left' : 'right'}`,
+                autopilot: s.autopilot,
+                heading: `${Math.round(s.heading)}°`,
+                lat: s.lat,
+                lon: s.lon,
+            } : undefined,
+            suggestedName: reportFileName(event.start, event.start + time * 1000, name),
+        };
     };
 
     // ---------- Layout ----------
@@ -418,6 +450,7 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
 
             {mapOpen && (
                 <MiniMap
+                    ref={mapHandle}
                     telemetry={telemetry.data}
                     telemetryStatus={telemetry.status}
                     offsets={offsets}
@@ -474,6 +507,7 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
                 {eventT != null && (
                     <button onClick={() => seek(eventT - 5)} className="btn border-sentry/40 text-sentry" title="Jump to event (E)">Jump to event</button>
                 )}
+                <button onClick={() => { setPlaying(false); setReportOpen(true); }} className="btn" title="Incident report (PDF) about the moment at the playhead">Report…</button>
                 <button onClick={openExport} className="btn" title="Export a clip ([ and ] set In / Out)">Export…</button>
                 <select
                     value={rate}
@@ -485,7 +519,17 @@ export default function Player({ event, name, headerButtons, onPlayingChange }: 
                 </select>
             </div>
 
-            {exportOpen && inT != null && outT != null && (
+            {reportOpen && (
+                <ReportDialog
+                    moment={event.start + time * 1000}
+                    hasMap={mapOpen}
+                    hasNotes={!!(annotation?.notes || annotation?.tags?.length)}
+                    build={buildReport}
+                    onClose={() => setReportOpen(false)}
+                />
+            )}
+
+            {exportOpen && !drawingBlur && inT != null && outT != null && (
                 <ExportDialog
                     event={event}
                     name={name}

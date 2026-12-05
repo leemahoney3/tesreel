@@ -138,6 +138,21 @@ export type ExportCapabilities =
     | { available: true; overlay: boolean; encoder: 'h264_videotoolbox' | 'libx264' | 'mpeg4' }
     | { available: false; error: string };
 
+/** What the renderer sends to make an incident report (src/main/report.ts) */
+export interface ReportOptions {
+    event: TeslaEvent;
+    time: number;              // seconds on the event timeline: the moment the report is about
+    name?: string;
+    notes?: string;
+    tags?: string[];
+    mapImage?: string;         // PNG data URL of the map, if it was open
+    /** Telemetry at that moment, already formatted for reading */
+    telemetry?: { speed: string; gear: string; accel: string; brake: string; steer: string; autopilot: string; heading: string; lat: number; lon: number };
+    suggestedName: string;     // default file name in the save dialog
+}
+
+export type ReportResult = { ok: true; path: string } | { cancelled: true } | { error: string };
+
 export type EjectResult = { ok: true } | { ok: false; error: string };
 
 /** A newer version of TesReel (see src/main/updates.ts) */

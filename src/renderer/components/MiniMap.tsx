@@ -21,6 +21,20 @@ interface Props {
     eventPoint: [number, number] | null; // from event.json
     onSeek: (t: number) => void;
     onClose: () => void;
+    ref?: Ref<MiniMapHandle>;
+}
+
+/** A picture of the map as shown (tiles, route and event pin), for reports and exports */
+export interface MapSnapshot {
+    image: string;   // PNG data URL
+    width: number;   // px
+    height: number;
+    /** Where each requested time's GPS position falls on the image, as fractions of its size */
+    positions: { t: number; x: number; y: number }[];
+}
+
+export interface MiniMapHandle {
+    snapshot(times?: number[]): Promise<MapSnapshot | null>;
 }
 
 // The car: a heading arrow, rotated as the car turns
@@ -120,6 +134,16 @@ export default function MiniMap({ telemetry, telemetryStatus, offsets, time, eve
         const id = setTimeout(() => mapRef.current?.invalidateSize(), 50);
         return () => clearTimeout(id);
     }, [size]);
+
+    useImperativeHandle(ref, () => ({
+        snapshot: async (times = []) => {
+            const map = mapRef.current;
+            const gl = tilesRef.current?.getMaplibreMap();
+            if (!map || !gl) return null;
+            return drawSnapshot(map, gl, route, eventPoint, times.map((t) => nearestByTime(points, t)).filter(Boolean)
+                .map((p, i) => ({ ...p!, t: times[i] })));
+        },
+    }), [route, points, eventPoint]);
 
     const recentre = () => {
         setFollow(true);
@@ -224,4 +248,62 @@ function MapButton({ onClick, active, title, children }: { onClick: () => void; 
             {children}
         </button>
     );
+}
+
+/**
+ * Render the map as it's shown into an image: MapLibre's tiles (read straight after a repaint, when
+ * the WebGL canvas still holds the frame), then the route and event pin drawn on top.
+ */
+async function drawSnapshot(
+    map: L.Map,
+    gl: ReturnType<L.MaplibreGL['getMaplibreMap']>,
+    route: RoutePoint[][],
+    eventPoint: [number, number] | null,
+    track: RoutePoint[],
+): Promise<MapSnapshot> {
+    const size = map.getSize();
+    const dpr = window.devicePixelRatio || 1;
+    const glCanvas = await new Promise<HTMLCanvasElement>((resolve) => {
+        gl.once('render', () => resolve(gl.getCanvas()));
+        gl.triggerRepaint();
+    });
+    // The tile canvas is larger than the visible map (it pads each side); line the two up via one point
+    const centre = map.getCenter();
+    const inGl = gl.project([centre.lng, centre.lat]);
+    const inMap = map.latLngToContainerPoint(centre);
+
+    const canvas = document.createElement('canvas');
+    canvas.width = size.x * dpr;
+    canvas.height = size.y * dpr;
+    const ctx = canvas.getContext('2d')!;
+    const scale = glCanvas.width / glCanvas.clientWidth;
+    ctx.drawImage(glCanvas, (inGl.x - inMap.x) * scale, (inGl.y - inMap.y) * scale, size.x * scale, size.y * scale, 0, 0, canvas.width, canvas.height);
+
+    ctx.scale(dpr, dpr);
+    const px = (lat: number, lon: number) => map.latLngToContainerPoint([lat, lon]);
+    ctx.strokeStyle = '#3e8bff';
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    for (const line of route) {
+        ctx.beginPath();
+        line.forEach((p, i) => { const q = px(p.lat, p.lon); if (i) ctx.lineTo(q.x, q.y); else ctx.moveTo(q.x, q.y); });
+        ctx.stroke();
+    }
+    if (eventPoint) {
+        const q = px(...eventPoint);
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, 7, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff4d4f';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#fff';
+        ctx.stroke();
+    }
+
+    return {
+        image: canvas.toDataURL('image/png'),
+        width: canvas.width,
+        height: canvas.height,
+        positions: track.map((p) => { const q = px(p.lat, p.lon); return { t: p.t, x: q.x / size.x, y: q.y / size.y }; }),
+    };
 }

@@ -4,7 +4,7 @@ import type { ActivityMark } from './activity.js';
 import type { EventSummary } from './analysis.js';
 import type {
     Annotation, Annotations, Drive, EjectResult, EventRef, ExportCapabilities, ExportOptions, ExportResult,
-    ImportProgress, ImportResult, LibraryInfo, ScanResult, Telemetry, TeslaEvent, UpdateStatus,
+    ImportProgress, ImportResult, LibraryInfo, ReportOptions, ReportResult, ScanResult, Telemetry, TeslaEvent, UpdateStatus,
 } from './types.js';
 
 /** Unsubscribes an event listener */
@@ -63,6 +63,9 @@ export interface TcamApi {
     exportClip(options: ExportOptions): Promise<ExportResult>;
     cancelExport(): Promise<void>;
     onExportProgress(cb: (fraction: number) => void): Unsubscribe;
+
+    // Incident report (PDF)
+    createReport(options: ReportOptions): Promise<ReportResult>;
 
     // App updates
     updateStatus(): Promise<UpdateStatus | null>;
