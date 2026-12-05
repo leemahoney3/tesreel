@@ -1,20 +1,11 @@
 // Floating map: the route driven, the event location, and the car following playback.
-// Leaflet handles interaction; MapLibre draws OpenFreeMap's vector tiles underneath (free, no API key).
-import '@maplibre/maplibre-gl-leaflet'; // adds L.maplibreGL
 import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import { setWorkerUrl } from 'maplibre-gl';
-import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import type { TelemetryByMinute, TelemetryStatus } from '../lib/telemetry';
-import { mapWorkerUrl } from '../lib/maplibre-worker';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { createBaseMap } from '../lib/map';
 import { loadPref, savePref } from '../lib/storage';
+import type { TelemetryByMinute, TelemetryStatus } from '../lib/telemetry';
 
-setWorkerUrl(mapWorkerUrl);
-
-const STYLE = 'https://tiles.openfreemap.org/styles/dark'; // its attribution is shown automatically
 const SIZES = { small: { w: 300, h: 200 }, large: { w: 540, h: 380 } };
-const DEFAULT_VIEW: L.LatLngExpression = [53.3498, -6.2603]; // until there's a location
 const POINT_SPACING = 0.5; // s between route points
 const MAX_CAR_GAP = 3;     // s: hide the car's position update if there's no GPS this close to the playhead
 
@@ -44,9 +35,10 @@ const carIcon = L.divIcon({
         '</svg></div>',
 });
 
-export default function MiniMap({ telemetry, telemetryStatus, offsets, time, eventPoint, onSeek, onClose }: Props) {
+export default function MiniMap({ telemetry, telemetryStatus, offsets, time, eventPoint, onSeek, onClose, ref }: Props) {
     const containerRef = useRef<HTMLDivElement>(null);
     const mapRef = useRef<L.Map | null>(null);
+    const tilesRef = useRef<L.MaplibreGL | null>(null);
     const layerRef = useRef<L.LayerGroup | null>(null);
     const carRef = useRef<L.Marker | null>(null);
     const fittedRef = useRef(false);
@@ -63,14 +55,8 @@ export default function MiniMap({ telemetry, telemetryStatus, offsets, time, eve
 
     // Create the map once
     useEffect(() => {
-        const map = L.map(containerRef.current!, {
-            zoomControl: false,
-            center: eventPoint ?? DEFAULT_VIEW,
-            zoom: eventPoint ? 17 : 12,
-            maxZoom: 19,
-        });
-        L.maplibreGL({ style: STYLE }).addTo(map);
-        map.attributionControl.setPrefix(false);
+        const { map, tiles } = createBaseMap(containerRef.current!, eventPoint ? { center: eventPoint, zoom: 17 } : {});
+        tilesRef.current = tiles;
         map.on('dragstart', () => setFollow(false)); // the user moved the map: stop following the car
         layerRef.current = L.layerGroup().addTo(map);
         mapRef.current = map;

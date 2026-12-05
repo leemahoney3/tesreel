@@ -4,6 +4,8 @@ import { plural } from '../shared/format';
 import type { Annotation, Annotations, Drive, ImportProgress as Progress, LibraryInfo, ScanResult, TeslaEvent } from '../shared/types';
 import DetailsPanel from './components/DetailsPanel';
 import EventRow from './components/EventRow';
+import DriveJournal from './components/DriveJournal';
+import EventsMap from './components/EventsMap';
 import { ImportProgress, LibrarySettings, SourceTabs, type Source } from './components/Library';
 import Player from './components/Player';
 import UpdateBanner from './components/UpdateBanner';
@@ -14,6 +16,14 @@ import { loadFlag, loadPref, saveFlag, savePref } from './lib/storage';
 import { useEventSummaries } from './lib/summaries';
 
 const TOAST_MS = 4500;
+
+/** What the main area shows */
+type View = 'player' | 'map' | 'journal';
+const VIEWS: { id: View; label: string }[] = [
+    { id: 'player', label: 'Player' },
+    { id: 'map', label: 'Map' },
+    { id: 'journal', label: 'Journal' },
+];
 
 export default function App() {
     // ---------- State ----------
@@ -33,6 +43,7 @@ export default function App() {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [detailsOpen, setDetailsOpen] = useState(() => loadFlag('detailsOpen', false));
     const [playing, setPlaying] = useState(false);
+    const [view, setView] = useState<View>('player');
     // List controls
     const [filter, setFilter] = useState<Filter>('all');
     const [tag, setTag] = useState<string | null>(null);
@@ -257,6 +268,11 @@ export default function App() {
     // ---------- Keyboard: ↑/↓ events, ⌘F / Ctrl+F search, F favourite, I details ----------
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
+            if (commandKey(e) && ['1', '2', '3'].includes(e.key)) {
+                e.preventDefault();
+                setView(VIEWS[Number(e.key) - 1].id);
+                return;
+            }
             if (commandKey(e) && e.key.toLowerCase() === 'f') {
                 e.preventDefault();
                 searchRef.current?.focus();
@@ -402,7 +418,7 @@ export default function App() {
                                     isNew={isImportable(ev.kind) && !viewed.has(ev.key)}
                                     inLibrary={source !== 'library' && importedKeys.has(ev.key)}
                                     showDate={sort === 'longest'}
-                                    onClick={() => setSelectedId(ev.id)}
+                                    onClick={() => { setSelectedId(ev.id); setView('player'); }}
                                     onToggleFavorite={() => toggleFavorite(ev)}
                                 />
                             ))}
@@ -445,16 +461,40 @@ export default function App() {
 
             {/* ---------- Main area ---------- */}
             <main className="relative flex min-w-0 flex-1 flex-col">
-                <div className="drag h-12 shrink-0" />
+                <div className="drag flex h-12 shrink-0 items-center px-4">
+                    <div className="no-drag flex gap-0.5 rounded-lg bg-ink-900 p-0.5">
+                        {VIEWS.map((v, i) => (
+                            <button
+                                key={v.id}
+                                onClick={() => setView(v.id)}
+                                title={shortcut(String(i + 1))}
+                                className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+                                    view === v.id ? 'bg-ink-700 text-white' : 'text-ink-500 hover:text-ink-300'
+                                }`}
+                            >
+                                {v.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
                 <div className="flex min-h-0 flex-1">
                     <div className="flex min-w-0 flex-1 flex-col">
-                        {selected ? (
-                            <Player key={selected.id} event={selected} name={selectedAnnotation?.name} headerButtons={headerButtons} onPlayingChange={setPlaying} />
+                        {view === 'map' && (
+                            <EventsMap
+                                events={visible}
+                                summaries={summaries}
+                                selectedId={selectedId}
+                                onOpen={(id) => { setSelectedId(id); setView('player'); }}
+                            />
+                        )}
+                        {view === 'journal' && <DriveJournal events={visible} summaries={summaries} />}
+                        {view === 'player' && (selected ? (
+                            <Player key={selected.id} event={selected} annotation={selectedAnnotation} headerButtons={headerButtons} onPlayingChange={setPlaying} />
                         ) : (
                             <EmptyState text={emptyText} onOpen={openFolder} />
-                        )}
+                        ))}
                     </div>
-                    {selected && detailsOpen && (
+                    {view === 'player' && selected && detailsOpen && (
                         <DetailsPanel
                             key={selected.key}
                             event={selected}

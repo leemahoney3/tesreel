@@ -9,5 +9,14 @@ export const KIND_BADGE: Record<EventKind, { label: string; className: string }>
     other: { label: 'Other', className: 'bg-ink-700 text-ink-300' },
 };
 
+/** Pin colours on the map of every event (match the badge colours) */
+export const KIND_COLOR: Record<EventKind, string> = {
+    sentry: '#ff4d4f',
+    saved: '#3e8bff',
+    recent: '#a3adbb',
+    track: '#34d399',
+    other: '#a3adbb',
+};
+
 /** Sentry and Saved events get "new" dots and are offered for import; Recent drives can still be imported by hand */
 export const isImportable = (kind: EventKind) => kind === 'sentry' || kind === 'saved';

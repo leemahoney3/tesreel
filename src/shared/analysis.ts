@@ -11,7 +11,7 @@ import { fmtSpeed } from './format.js';
 import type { Telemetry, Units } from './types.js';
 
 /** Bump when thresholds or the output shape change: cached summaries with another version are ignored. */
-export const ANALYSIS_VERSION = 2;
+export const ANALYSIS_VERSION = 3;
 
 export const G = 9.80665; // m/s²
 
@@ -44,9 +44,13 @@ export interface TripStats {
     apTotal: number;  // seconds on any of them
 }
 
+/** [latitude, longitude], rounded to about a metre */
+export type RoutePoint = [number, number];
+
 export interface SegmentAnalysis {
     highlights: Highlight[];
     stats: TripStats;
+    route: RoutePoint[]; // a GPS point every few seconds, for maps of many events
 }
 
 export interface EventSummary {
@@ -57,6 +61,7 @@ export interface EventSummary {
     stats: TripStats;
     highlights: Highlight[];
     counts: Partial<Record<HighlightType, number>>;
+    route: RoutePoint[];
 }
 
 // Thresholds, calibrated against normal driving: braking stays under ~2.5 m/s², steering moves under
@@ -78,11 +83,12 @@ const STEER_RATIO = 10.3;  // steering wheel angle → road wheel angle (Model 3
 const WHEELBASE = 2.875;   // m
 const MAX_GAP = 0.5;       // s: gaps between frames longer than this are missing data, not driving
 const MOVING = 0.5;        // m/s: slower counts as stopped
+const ROUTE_SPACING = 5;   // s between points in the simplified route
 
 /** Analyse one clip (one minute). Times in the result are seconds from the start of the clip. */
 export function analyzeSegment(tel: Telemetry | null): SegmentAnalysis {
     const stats = emptyStats();
-    if (!tel?.count) return { highlights: [], stats };
+    if (!tel?.count) return { highlights: [], stats, route: [] };
 
     const n = tel.count;
     const { t, speed, steer, heading, lat, lon, ap } = tel;
@@ -172,7 +178,7 @@ export function analyzeSegment(tel: Telemetry | null): SegmentAnalysis {
     );
 
     highlights.sort((x, y) => x.t - y.t);
-    return { highlights, stats };
+    return { highlights, stats, route: simplifyRoute(tel) };
 }
 
 /**
@@ -183,8 +189,10 @@ export function summarizeEvent(parts: (SegmentAnalysis | null)[], offsets: numbe
     const stats = emptyStats();
     const highlights: Highlight[] = [];
 
+    const route: RoutePoint[] = [];
     parts.forEach((part, i) => {
         if (!part) return;
+        route.push(...(part.route ?? []));
         const s = part.stats;
         stats.samples += s.samples;
         stats.duration += s.duration;
@@ -212,6 +220,7 @@ export function summarizeEvent(parts: (SegmentAnalysis | null)[], offsets: numbe
         stats,
         highlights,
         counts,
+        route,
     };
 }
 
@@ -261,6 +270,18 @@ function mergeClose(highlights: Highlight[]): Highlight[] {
         }
     }
     return out;
+}
+
+/** A GPS point every ROUTE_SPACING seconds (skipping frames with no fix) */
+function simplifyRoute(tel: Telemetry): RoutePoint[] {
+    const route: RoutePoint[] = [];
+    let last = -Infinity;
+    for (let k = 0; k < tel.count; k++) {
+        if (tel.t[k] - last < ROUTE_SPACING || (!tel.lat[k] && !tel.lon[k])) continue;
+        route.push([Math.round(tel.lat[k] * 1e5) / 1e5, Math.round(tel.lon[k] * 1e5) / 1e5]);
+        last = tel.t[k];
+    }
+    return route;
 }
 
 function emptyStats(): TripStats {
