@@ -21,6 +21,12 @@ Saved events into a library on your computer.
 - **Automatic highlights**: hard braking, sharp swerves and high G-forces are marked on the timeline
   and flagged in the event list.
 - **Trip stats**: distance, top and average speed, and time on Autopilot / FSD for each event.
+- **Movement in Sentry footage**: TesReel scans Sentry recordings for movement on each camera and
+  marks those moments on the timeline. Jumping to one enlarges the camera that saw the most.
+- **Map of every event**: every event on one map (pins coloured by type, plus each drive's route).
+  It follows the sidebar's search and filters; click a pin to open the event.
+- **Drive journal**: distance, driving time, top speed, time on Autopilot / FSD and hard braking,
+  week by week or month by month.
 - **USB drive support**: detects a TeslaCam drive when it's plugged in, notifies you about new events,
   and (on macOS) ejects it safely.
 - **Library**: copies events to a `TesReel Library` folder in your Movies / Videos folder (or one you
@@ -28,7 +34,11 @@ Saved events into a library on your computer.
 - **Notes**: name, tag, favourite and add notes to events, then search them. Notes are saved inside the
   library too, so they travel with the footage.
 - **Clip export**: save any range as an MP4, as the six-camera grid or a single camera, with an
-  optional info bar showing the time and telemetry.
+  optional info bar showing the time and telemetry. Exports can be timelapses (4×, 8× or 16×),
+  include the map with the car moving on it, and blur areas you draw over the cameras (number
+  plates, faces, houses).
+- **Incident report**: a PDF about one moment, for an insurer or the police: every camera's view,
+  what the car was doing, a map, your notes, and the original file names.
 - **Updates**: on Windows and Linux (AppImage), new versions download in the background and install
   when you restart. On a Mac, TesReel tells you when a new version is available. You can turn update
   checks off in Settings.
@@ -97,9 +107,10 @@ can open the whole `TeslaCam` folder, the drive itself, or a single event folder
 | `,` `.` | Back / forward one frame |
 | `1`–`6` | Enlarge a camera (`Esc` to go back to the grid) |
 | `E` | Jump to the moment that triggered the event |
-| `N` / `Shift N` | Next / previous highlight |
+| `N` / `Shift N` | Next / previous highlight or movement |
 | `[` `]` | Set the export In and Out points |
 | `M` | Show / hide the map |
+| `⌘1` `⌘2` `⌘3` (`Ctrl` on Windows and Linux) | Player / map of every event / drive journal |
 | `↑` `↓` | Previous / next event in the list |
 | `F` | Favourite the event |
 | `I` | Show / hide the details panel |
@@ -131,7 +142,11 @@ resources/     dashcam.proto, Tesla's telemetry message format
   are cached so each clip is only read once.
 - **Highlights.** [`analysis.ts`](src/shared/analysis.ts) works out acceleration from the speed,
   GPS heading and steering (plus the accelerometer, when the car reports it) and flags moments past
-  set thresholds. The thresholds are documented at the top of the file.
+  set thresholds. The thresholds are documented at the top of the file.- **Movement.** [`activity.ts`](src/main/activity.ts) decodes only the keyframes of each Sentry clip,
+  shrunk to 64 pixels wide, and scores how much changes between them;
+  [`shared/activity.ts`](src/shared/activity.ts) turns those scores into moments, using each
+  camera's own background level so trees and rain don't count.
+
 - **IPC.** Every call between the UI and the main process is defined once in
   [`api.ts`](src/shared/api.ts), so both sides are type-checked against the same contract.
 
@@ -139,7 +154,7 @@ resources/     dashcam.proto, Tesla's telemetry message format
 
 | What | Where |
 | --- | --- |
-| Settings, notes and caches (telemetry, thumbnails, event summaries) | `~/Library/Application Support/TesReel` on macOS, `%APPDATA%\TesReel` on Windows, `~/.config/TesReel` on Linux |
+| Settings, notes and caches (telemetry, thumbnails, event summaries, movement scans) | `~/Library/Application Support/TesReel` on macOS, `%APPDATA%\TesReel` on Windows, `~/.config/TesReel` on Linux |
 | Imported footage | `TesReel Library` in your Movies / Videos folder (changeable in Library settings) |
 
 Everything stays on your computer. The only network requests are for map tiles from OpenFreeMap,
