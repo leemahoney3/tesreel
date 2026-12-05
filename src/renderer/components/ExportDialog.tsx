@@ -1,13 +1,15 @@
 // Export a clip: choose the range, cameras and overlay, then ffmpeg does the rest (src/main/export).
 import { useEffect, useState } from 'react';
-import { fmtClock, fmtDate } from '../../shared/format';
+import { fmtClock, fmtDate, plural } from '../../shared/format';
 import { CAMERA_LABELS, GRID_ORDER } from '../../shared/tesla';
-import type { Camera, ExportCapabilities, ExportOptions, ExportResult, TeslaEvent } from '../../shared/types';
+import type { BlurAreas, Camera, ExportCapabilities, ExportMap, ExportOptions, ExportResult, TeslaEvent } from '../../shared/types';
 import { basename, revealLabel } from '../lib/platform';
 import { getUnits } from '../lib/units';
 import Modal from './Modal';
 
-const MAX_LENGTH = 10 * 60; // seconds
+const MAX_LENGTH = 10 * 60; // seconds of exported video
+const SPEEDS = [1, 4, 8, 16];
+const MAP_POINT_EVERY = 0.5;  // s of exported video between the car's positions on the map
 const MIN_LENGTH = 0.2;
 
 interface Props {
@@ -20,11 +22,17 @@ interface Props {
     time: number;   // playhead
     onRangeChange: (inT: number, outT: number) => void;
     onClose: () => void;
+    /** The map as shown, with the car's positions at the given times (only while the map is open) */
+    snapshotMap?: (times: number[]) => Promise<ExportMap | null>;
+    blur: BlurAreas;            // areas to blur, drawn on the cameras
+    onDrawBlur: () => void;     // hide the dialog and draw them
 }
 
-export default function ExportDialog({ event, title, name, inT, outT, total, time, onRangeChange, onClose }: Props) {
+export default function ExportDialog({ event, title, name, inT, outT, total, time, onRangeChange, onClose, snapshotMap, blur, onDrawBlur }: Props) {
     const [layout, setLayout] = useState<ExportOptions['layout']>('grid');
     const [overlay, setOverlay] = useState(true);
+    const [speed, setSpeed] = useState(1);
+    const [withMap, setWithMap] = useState(!!snapshotMap);
     const [caps, setCaps] = useState<ExportCapabilities | null>(null);
     const [running, setRunning] = useState(false);
     const [progress, setProgress] = useState(0);
@@ -34,7 +42,9 @@ export default function ExportDialog({ event, title, name, inT, outT, total, tim
     useEffect(() => window.tcam.onExportProgress(setProgress), []);
 
     const length = outT - inT;
-    const valid = length > MIN_LENGTH && length <= MAX_LENGTH;
+    const outLength = length / speed;
+    const blurCount = Object.values(blur).reduce((n, boxes) => n + (boxes?.length ?? 0), 0);
+    const valid = length > MIN_LENGTH && outLength <= MAX_LENGTH;
     const canOverlay = caps?.available ? caps.overlay : true;
 
     const start = async () => {
@@ -49,6 +59,9 @@ export default function ExportDialog({ event, title, name, inT, outT, total, tim
             end: outT,
             layout,
             overlay,
+            speed,
+            blur,
+            map: withMap && snapshotMap ? (await snapshotMap(mapTimes(inT, outT, speed))) ?? undefined : undefined,
             units: getUnits(),
             title: name || title,
             suggestedName: `TesReel ${fmtDate(event.start)} ${stamp}${safeName}`,
@@ -78,7 +91,8 @@ export default function ExportDialog({ event, title, name, inT, outT, total, tim
             </div>
             <p className={`mb-4 text-xs ${valid ? 'text-ink-500' : 'text-sentry'}`}>
                 Length {fmtTime(Math.max(0, length))}
-                {length > MAX_LENGTH && ' (maximum is 10 minutes)'}
+                {speed > 1 && length > 0 && `, ${fmtTime(outLength)} at ${speed}×`}
+                {outLength > MAX_LENGTH && ' (the video can be 10 minutes at most: speed it up, or shorten the range)'}
                 {length <= MIN_LENGTH && ' (Out must be after In)'}
                 {' · '}tip: press <kbd className="text-ink-300">[</kbd> and <kbd className="text-ink-300">]</kbd> while playing to set In and Out
             </p>
@@ -96,6 +110,54 @@ export default function ExportDialog({ event, title, name, inT, outT, total, tim
                     <option key={c} value={c}>{CAMERA_LABELS[c]} only</option>
                 ))}
             </select>
+
+            {/* Speed */}
+            <div className="mb-1 flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-500">Speed</span>
+                <button disabled={running} onClick={() => onRangeChange(0, total)} className="text-[11px] text-accent hover:underline disabled:opacity-40">
+                    Use the whole event
+                </button>
+            </div>
+            <div className="mb-4 flex gap-1 rounded-lg bg-ink-950 p-1">
+                {SPEEDS.map((s) => (
+                    <button
+                        key={s}
+                        disabled={running}
+                        onClick={() => setSpeed(s)}
+                        className={`flex-1 rounded-md py-1.5 text-xs font-medium ${speed === s ? 'bg-ink-700 text-white' : 'text-ink-500 hover:text-ink-300'}`}
+                    >
+                        {s === 1 ? 'Normal' : `${s}× timelapse`}
+                    </button>
+                ))}
+            </div>
+
+            {/* Map */}
+            <label className={`mb-4 flex items-start gap-3 ${snapshotMap ? 'cursor-pointer' : 'opacity-50'}`}>
+                <input
+                    type="checkbox"
+                    checked={withMap && !!snapshotMap}
+                    disabled={running || !snapshotMap}
+                    onChange={(e) => setWithMap(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-accent"
+                />
+                <span>
+                    <span className="block text-sm text-white">Add the map in the corner</span>
+                    <span className="block text-xs text-ink-500">
+                        {snapshotMap ? 'As it looks now, with a dot following the car.' : 'Open the map (M) to add it.'}
+                    </span>
+                </span>
+            </label>
+
+            {/* Blur */}
+            <div className="mb-4 flex items-center gap-3">
+                <span className="flex-1">
+                    <span className="block text-sm text-white">Blur areas</span>
+                    <span className="block text-xs text-ink-500">
+                        {blurCount ? `${plural(blurCount, 'area')} on ${plural(Object.values(blur).filter((b) => b?.length).length, 'camera')}` : 'Hide number plates, faces or houses before sharing.'}
+                    </span>
+                </span>
+                <button disabled={running} onClick={onDrawBlur} className="btn shrink-0">{blurCount ? 'Edit…' : 'Draw…'}</button>
+            </div>
 
             {/* Overlay */}
             <label className={`mb-5 flex items-start gap-3 ${canOverlay ? 'cursor-pointer' : 'opacity-50'}`}>
@@ -208,4 +270,11 @@ const fmtTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padS
 function parseTime(text: string): number | null {
     const m = /^\s*(?:(\d+):)?(\d+(?:\.\d+)?)\s*$/.exec(text);
     return m ? Number(m[1] ?? 0) * 60 + Number(m[2]) : null;
+}
+
+/** Event times at which to place the car on the map: one every MAP_POINT_EVERY seconds of exported video */
+function mapTimes(inT: number, outT: number, speed: number): number[] {
+    const times: number[] = [];
+    for (let t = inT; t <= outT; t += MAP_POINT_EVERY * speed) times.push(t);
+    return times;
 }

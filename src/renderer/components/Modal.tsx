@@ -19,7 +19,7 @@ export default function Modal({ title, width, locked = false, onClose, children 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => !locked && onClose()}>
             <div
-                className="rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl"
+                className="max-h-[90vh] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-5 shadow-2xl"
                 style={{ width }}
                 onClick={(e) => e.stopPropagation()}
             >

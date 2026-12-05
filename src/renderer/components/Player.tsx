@@ -17,6 +17,7 @@ import { loadFlag, saveFlag } from '../lib/storage';
 import { useUnits } from '../lib/units';
 import { sampleAt, useAnalysis, useTelemetry } from '../lib/telemetry';
 import { useThumbnails } from '../lib/thumbnails';
+import BlurEditor from './BlurEditor';
 import ExportDialog from './ExportDialog';
 import MiniMap, { type MiniMapHandle } from './MiniMap';
 import ReportDialog, { reportFileName } from './ReportDialog';
@@ -406,12 +407,19 @@ export default function Player({ event, annotation, headerButtons, onPlayingChan
             </header>
 
             {/* ---------- Cameras: each tile holds one video per deck, stacked ---------- */}
+            {drawingBlur && (
+                <div className="mb-1 flex items-center gap-3 rounded-md bg-accent px-3 py-1.5 text-xs text-white">
+                    <span className="flex-1">Drag over a camera to blur that area in the exported clip. Press 1–6 to enlarge a camera first.</span>
+                    <button onClick={() => setBlur({})} className="rounded bg-white/15 px-2 py-0.5 hover:bg-white/25">Clear all</button>
+                    <button onClick={() => setDrawingBlur(false)} className="rounded bg-white px-2 py-0.5 font-medium text-accent">Done</button>
+                </div>
+            )}
             <div className="relative min-h-0 flex-1">
                 <div className="grid h-full gap-1" style={gridStyle}>
                     {GRID_ORDER.map((cam) => (
                         <div
                             key={cam}
-                            onClick={() => setFocus((f) => (f === cam ? null : cam))}
+                            onClick={() => !drawingBlur && setFocus((f) => (f === cam ? null : cam))}
                             style={focus === cam ? { gridColumn: '1 / -1', gridRow: '1' } : undefined}
                             className={`relative min-h-0 cursor-pointer overflow-hidden rounded-md bg-black ${cam === triggerCam ? 'ring-2 ring-sentry' : ''}`}
                         >
@@ -434,6 +442,13 @@ export default function Player({ event, annotation, headerButtons, onPlayingChan
                                     />
                                 );
                             })}
+                            {drawingBlur && segments[segIndex].files[cam] && (
+                                <BlurEditor
+                                    aspect={videoAspect(videos.current[deck][cam])}
+                                    boxes={blur[cam] ?? []}
+                                    onChange={(boxes) => setBlur((b) => ({ ...b, [cam]: boxes }))}
+                                />
+                            )}
                             {!segments[segIndex].files[cam] && (
                                 <div className="absolute inset-0 z-10 flex items-center justify-center text-xs text-ink-500">No video</div>
                             )}
@@ -540,6 +555,9 @@ export default function Player({ event, annotation, headerButtons, onPlayingChan
                     time={time}
                     onRangeChange={(a, b) => { setInT(a); setOutT(b); }}
                     onClose={() => setExportOpen(false)}
+                    snapshotMap={mapOpen ? (times) => mapHandle.current?.snapshot(times) ?? Promise.resolve(null) : undefined}
+                    blur={blur}
+                    onDrawBlur={() => setDrawingBlur(true)}
                 />
             )}
         </div>

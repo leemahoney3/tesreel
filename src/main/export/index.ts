@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { GRID_ORDER } from '../../shared/tesla.js';
-import type { ExportOptions, ExportResult, Segment, Telemetry } from '../../shared/types.js';
+import type { BlurBox, ExportOptions, ExportResult, Segment, Telemetry } from '../../shared/types.js';
 import { ffmpegCapabilities, ffmpegPath } from '../ffmpeg.js';
 import { BAR_HEIGHT, buildOverlay } from './overlay.js';
 
@@ -12,6 +12,8 @@ const FPS = 30;
 const GRID_TILE = { w: 640, h: 480 };    // 3×2 grid → 1920×960
 const SINGLE_TILE = { w: 1280, h: 960 };
 const OVERLAY_FILE = 'overlay.ass';
+const MAP_FILE = 'map.png';
+const MAP_MARGIN = 16; // px from the corner
 
 interface ExportHooks {
     telemetryFor: (seg: Segment) => Promise<Telemetry | null>;
@@ -56,6 +58,8 @@ export class Exporter {
         const width = grid ? tile.w * 3 : tile.w;
         const videoHeight = grid ? tile.h * 2 : tile.h;
         const withOverlay = opts.overlay && caps.overlay;
+        const speed = Math.max(1, opts.speed || 1);
+        const outDuration = duration / speed;
 
         const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tesreel-export-'));
         const partPath = outPath + '.part';
@@ -74,22 +78,41 @@ export class Exporter {
             });
 
             // Filters: fit each camera into its tile, stack the tiles, then add the bar and overlay
+            // Blur first, on the camera's own picture, so the boxes line up whatever the layout
+            const blurs = cameras.map((cam, k) => blurFilter(k, opts.blur?.[cam] ?? []));
             const scale = cameras.map((_, k) =>
-                `[${k}:v]scale=${tile.w}:${tile.h}:force_original_aspect_ratio=decrease,` +
-                `pad=${tile.w}:${tile.h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,fps=${FPS},setpts=PTS-STARTPTS[v${k}]`,
+                `[${blurs[k] ? `b${k}` : `${k}:v`}]scale=${tile.w}:${tile.h}:force_original_aspect_ratio=decrease,` +
+                `pad=${tile.w}:${tile.h}:(ow-iw)/2:(oh-ih)/2:black,setsar=1,setpts=(PTS-STARTPTS)/${speed},fps=${FPS}[v${k}]`,
             );
             const stack = grid
                 ? '[v0][v1][v2]hstack=inputs=3[top];[v3][v4][v5]hstack=inputs=3[bottom];[top][bottom]vstack=inputs=2[stack]'
                 : '[v0]null[stack]';
-            let finish = '[stack]null[out]';
-            if (withOverlay) {
+            // The map in the bottom-right corner of the video, if asked for
+            let base = '[stack]null[base]';
+            let mapBox: { x: number; y: number; w: number; h: number } | undefined;
+            if (opts.map) {
+                fs.writeFileSync(path.join(tmp, MAP_FILE), Buffer.from(opts.map.image.split(',')[1], 'base64'));
+                inputs.push('-loop', '1', '-i', MAP_FILE);
+                const w = grid ? 480 : 400;
+                const h = Math.round((w * opts.map.height) / opts.map.width / 2) * 2;
+                mapBox = { x: width - w - MAP_MARGIN, y: videoHeight - h - MAP_MARGIN, w, h };
+                base = `[${cameras.length}:v]scale=${w}:${h}[map];[stack][map]overlay=${mapBox.x}:${mapBox.y}:shortest=1[base]`;
+            }
+
+            // Text and the car's dot on the map are drawn by libass, from a subtitle file.
+            // A full path ("C:\…" on Windows) would need escaping inside the filter, so ffmpeg runs
+            // in the temp folder and the file is named alone.
+            const withDot = !!mapBox && caps.overlay;
+            let finish = '[base]null[out]';
+            if (withOverlay || withDot) {
                 fs.writeFileSync(path.join(tmp, OVERLAY_FILE), await buildOverlay({
                     event: ev, start, end, offsets, firstSeg, lastSeg, units: opts.units, title: opts.title,
                     cameras, tile, width, videoHeight, telemetryFor: hooks.telemetryFor,
+                    speed, infoBar: withOverlay,
+                    map: withDot ? { ...mapBox!, positions: opts.map!.positions } : undefined,
                 }));
-                // A bare file name: ffmpeg runs in the temp folder, and a full Windows path ("C:\…")
-                // would need escaping, since ':' separates options inside a filter
-                finish = `[stack]pad=${width}:${videoHeight + BAR_HEIGHT}:0:0:black,ass=filename=${OVERLAY_FILE}[out]`;
+                const bar = withOverlay ? `pad=${width}:${videoHeight + BAR_HEIGHT}:0:0:black,` : '';
+                finish = `[base]${bar}ass=filename=${OVERLAY_FILE}[out]`;
             }
 
             const encoder = {
@@ -101,11 +124,11 @@ export class Exporter {
             const result = await this.ffmpeg([
                 '-y', '-hide_banner', '-nostats', '-progress', 'pipe:1',
                 ...inputs,
-                '-filter_complex', [...scale, stack, finish].join(';'),
-                '-map', '[out]', '-an', '-t', duration.toFixed(3), '-r', String(FPS),
+                '-filter_complex', [...blurs.filter(Boolean), ...scale, stack, base, finish].join(';'),
+                '-map', '[out]', '-an', '-t', outDuration.toFixed(3), '-r', String(FPS),
                 ...encoder, '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
                 '-f', 'mp4', partPath,
-            ], tmp, duration, hooks.onProgress);
+            ], tmp, outDuration, hooks.onProgress);
 
             if ('ok' in result) {
                 fs.renameSync(partPath, outPath);
@@ -151,6 +174,31 @@ export class Exporter {
 }
 
 export const exporter = new Exporter();
+
+/**
+ * Filters that blur boxes in input k, ending in [b<k>]; '' if there's nothing to blur.
+ * Each box is cropped out, blurred heavily, and laid back over the picture in the same place.
+ */
+function blurFilter(k: number, boxes: BlurBox[]): string {
+    if (!boxes.length) return '';
+    const n = boxes.length;
+    const parts = [`[${k}:v]split=${n + 1}[k${k}base]${boxes.map((_, i) => `[k${k}c${i}]`).join('')}`];
+    boxes.forEach((b, i) => {
+        const even = (v: string) => `trunc(${v}/2)*2`; // even sizes suit the video's colour format
+        parts.push(
+            `[k${k}c${i}]crop=w=${even(`iw*${b.w}`)}:h=${even(`ih*${b.h}`)}:x=${even(`iw*${b.x}`)}:y=${even(`ih*${b.y}`)},` +
+            // The colour channels are half size, so they get their own radius
+            `boxblur=luma_radius=min(w\\,h)/5:luma_power=3:chroma_radius=min(cw\\,ch)/5:chroma_power=3[k${k}blur${i}]`,
+        );
+    });
+    let below = `k${k}base`;
+    boxes.forEach((b, i) => {
+        const out = i === n - 1 ? `b${k}` : `k${k}over${i}`;
+        parts.push(`[${below}][k${k}blur${i}]overlay=x=trunc(main_w*${b.x}/2)*2:y=trunc(main_h*${b.y}/2)*2[${out}]`);
+        below = out;
+    });
+    return parts.join(';');
+}
 
 /** Quote a path for an ffmpeg concat list file (forward slashes work on Windows too, and need no escaping) */
 const escapeListPath = (p: string) => p.replace(/\\/g, '/').replace(/'/g, "'\\''");

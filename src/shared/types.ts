@@ -123,9 +123,24 @@ export interface ExportOptions {
     end: number;
     layout: 'grid' | Camera;
     overlay: boolean;       // burn in the info bar and camera labels
+    speed: number;          // 1 = real time; 4, 8 or 16 for a timelapse
+    map?: ExportMap;        // the map in the corner, with the car moving on it
+    blur?: BlurAreas;       // areas to blur, per camera
     units: Units;
     title: string;
     suggestedName: string;  // default file name in the save dialog
+}
+
+/** A rectangle to blur, as fractions of the camera's picture (0..1 from the top-left) */
+export interface BlurBox { x: number; y: number; w: number; h: number }
+export type BlurAreas = Partial<Record<Camera, BlurBox[]>>;
+
+/** A picture of the map, and where the car is on it over time (fractions of its size) */
+export interface ExportMap {
+    image: string;   // PNG data URL
+    width: number;
+    height: number;
+    positions: { t: number; x: number; y: number }[];
 }
 
 export type ExportResult =
